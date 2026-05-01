@@ -48,6 +48,8 @@ function App() {
 function Shell({ children }) {
   const location = useLocation();
   const hasSession = Boolean(getStoredUserId());
+  const showNav = ["/network", "/search"].includes(location.pathname)
+    || location.pathname.startsWith("/profile/");
 
   return (
     <div className="app-shell">
@@ -58,7 +60,7 @@ function Shell({ children }) {
           <span>LB</span>
           <strong>Local Branch</strong>
         </Link>
-        {location.pathname !== "/" && (
+        {showNav && (
           <nav>
             <Link to="/search">Search</Link>
             <Link to={hasSession ? "/network" : "/"}>Your Network</Link>
@@ -270,28 +272,26 @@ function SignupModal({ initialEmail = "", onClose, onCreated }) {
   }
 
   return (
-    <div className="modal-backdrop">
-      <section className="form-card signup-modal">
-        <button className="modal-close" type="button" onClick={onClose}>Close</button>
-        <p className="eyebrow">Join Local Branch</p>
-        <h1>Create your attribute node.</h1>
-        <form onSubmit={submit}>
-          <Field label="Name" name="name" onChange={updateField} required value={form.name} />
-          <Field label="Email" name="email" onChange={updateField} required type="email" value={form.email} />
-          <Field label="Role / Job Title" name="role" onChange={updateField} required value={form.role} />
-          <Field label="Company" name="company" onChange={updateField} required value={form.company} />
-          <Field label="Education" name="education" onChange={updateField} required value={form.education} />
-          <Field label="Editor" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ" required value={form.editor} />
-          <Field label="OS" name="os" onChange={updateField} placeholder="macOS, Linux, Windows" required value={form.os} />
-          <Field label="First programming language" name="first_programming_language" onChange={updateField} required value={form.first_programming_language} />
-          <Field label="Country of origin" name="country_of_origin" onChange={updateField} required value={form.country_of_origin} />
-          <button className="primary-cta" type="submit">
-            Create profile
-          </button>
-          {status && <p className="form-status">{status}</p>}
-        </form>
-      </section>
-    </div>
+    <section className="form-card signup-card">
+      <button className="form-back" type="button" onClick={onClose}>Back</button>
+      <p className="eyebrow">Join Local Branch</p>
+      <h1>Create your attribute node.</h1>
+      <form onSubmit={submit}>
+        <Field label="Name" name="name" onChange={updateField} required value={form.name} />
+        <Field label="Email" name="email" onChange={updateField} required type="email" value={form.email} />
+        <Field label="Role / Job Title" name="role" onChange={updateField} required value={form.role} />
+        <Field label="Company" name="company" onChange={updateField} required value={form.company} />
+        <Field label="Education" name="education" onChange={updateField} required value={form.education} />
+        <Field label="Editor" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ" required value={form.editor} />
+        <Field label="OS" name="os" onChange={updateField} placeholder="macOS, Linux, Windows" required value={form.os} />
+        <Field label="First programming language" name="first_programming_language" onChange={updateField} required value={form.first_programming_language} />
+        <Field label="Country of origin" name="country_of_origin" onChange={updateField} required value={form.country_of_origin} />
+        <button className="primary-cta" type="submit">
+          Create profile
+        </button>
+        {status && <p className="form-status">{status}</p>}
+      </form>
+    </section>
   );
 }
 

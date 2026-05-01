@@ -55,6 +55,7 @@ button {
 .app-shell {
   position: relative;
   min-height: 100vh;
+  min-height: 100svh;
   overflow-x: hidden;
   background:
     linear-gradient(120deg, rgba(8, 11, 16, 0.94), rgba(8, 11, 16, 0.78)),
@@ -238,27 +239,13 @@ button {
   filter: brightness(1.04);
 }
 
-.modal-backdrop {
-  position: fixed;
-  z-index: 50;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 22px;
-  overflow: auto;
-  background: rgba(8, 11, 16, 0.72);
-  backdrop-filter: blur(18px);
-}
-
-.signup-modal {
+.signup-card {
   position: relative;
   width: min(920px, 100%);
 }
 
-.modal-close {
-  position: absolute;
-  top: 18px;
-  right: 18px;
+.form-back {
+  margin-bottom: 22px;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 8px 12px;
@@ -1052,6 +1039,8 @@ code {
   .topbar {
     align-items: flex-start;
     flex-direction: column;
+    width: min(100% - 22px, 1240px);
+    padding: 14px 0 10px;
   }
 
   .topbar nav {
@@ -1071,6 +1060,22 @@ code {
   .event-page {
     width: min(100% - 22px, 1240px);
     padding-top: 30px;
+  }
+
+  .form-page {
+    padding-top: 12px;
+    padding-bottom: calc(44px + env(safe-area-inset-bottom));
+  }
+
+  .form-card,
+  .qr-card {
+    padding: 22px;
+    border-radius: 28px;
+  }
+
+  .form-card h1 {
+    font-size: clamp(2.7rem, 15vw, 4.4rem);
+    line-height: 0.92;
   }
 
   h1 {
