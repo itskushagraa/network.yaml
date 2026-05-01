@@ -8,23 +8,13 @@ import {
   BrowserRouter as Router,
   Routes,
   useNavigate,
+  useLocation,
   useParams,
   useSearchParams,
 } from "react-router-dom";
 import "./styles.css";
 
 const apiBaseUrl = "/backend";
-const currentUser = {
-  id: "current-user",
-  name: "You",
-  role: "Local Branch Explorer",
-  company: "Vancouver Tech",
-  education: "University of British Columbia",
-  editor: "VS Code",
-  os: "macOS",
-  first_programming_language: "Python",
-  country_of_origin: "Canada",
-};
 
 const profileAttributes = [
   { key: "role", label: "Role" },
@@ -36,51 +26,13 @@ const profileAttributes = [
   { key: "country_of_origin", label: "Origin" },
 ];
 
-const demoUsers = [
-  {
-    id: "demo-1",
-    name: "Maya Chen",
-    role: "Platform Engineer",
-    company: "Northstar Cloud",
-    education: "Simon Fraser University",
-    editor: "VS Code",
-    os: "macOS",
-    first_programming_language: "Python",
-    country_of_origin: "Canada",
-    score: 9.8,
-  },
-  {
-    id: "demo-2",
-    name: "Ravi Patel",
-    role: "AI Product Engineer",
-    company: "SignalForge",
-    education: "University of British Columbia",
-    editor: "Neovim",
-    os: "Linux",
-    first_programming_language: "JavaScript",
-    country_of_origin: "India",
-    score: 7.4,
-  },
-  {
-    id: "demo-3",
-    name: "Elena Brooks",
-    role: "Security Lead",
-    company: "HarborSec",
-    education: "BCIT",
-    editor: "IntelliJ IDEA",
-    os: "Windows",
-    first_programming_language: "Java",
-    country_of_origin: "United States",
-    score: 6.6,
-  },
-];
-
 function App() {
   return (
     <Router>
       <Shell>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/network" element={<NetworkPage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/profile/:userId" element={<ProfilePage />} />
@@ -94,6 +46,9 @@ function App() {
 }
 
 function Shell({ children }) {
+  const location = useLocation();
+  const hasSession = Boolean(getStoredUserId());
+
   return (
     <div className="app-shell">
       <div className="ambient ambient-one" />
@@ -103,11 +58,12 @@ function Shell({ children }) {
           <span>LB</span>
           <strong>Local Branch</strong>
         </Link>
-        <nav>
-          <Link to="/search">Search</Link>
-          <Link to="/signup">Join</Link>
-          <Link to="/events/new">Create event</Link>
-        </nav>
+        {location.pathname !== "/" && (
+          <nav>
+            <Link to="/search">Search</Link>
+            <Link to={hasSession ? "/network" : "/"}>Your Network</Link>
+          </nav>
+        )}
       </header>
       {children}
     </div>
@@ -115,44 +71,122 @@ function Shell({ children }) {
 }
 
 function LandingPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState("");
+  const [showSignup, setShowSignup] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setStatus("Checking your profile...");
+
+    try {
+      const user = await api.getUserByEmail(email);
+      if (user) {
+        storeCurrentUser(user);
+        navigate("/network");
+        return;
+      }
+
+      setShowSignup(true);
+      setStatus("No profile found. Create one to enter.");
+    } catch (error) {
+      setStatus(error.message);
+    }
+  }
+
   return (
-    <main className="landing-page page-enter">
-      <section className="hero-section">
-        <div className="hero-copy">
-          <p className="eyebrow">Elastic-powered people discovery</p>
-          <h1>Find anyone in your local tech community.</h1>
-          <p className="lede">
-            Local Branch turns simple profile attributes into a living,
-            searchable graph of builders, operators, founders, designers, and
-            students around the room.
-          </p>
-          <div className="hero-actions">
-            <Link className="primary-cta" to="/search">
-              Open the graph
-            </Link>
-            <Link className="secondary-cta" to="/signup">
-              Join the directory
-            </Link>
-          </div>
-        </div>
-        <GraphPreview />
+    <main className="entry-page page-enter">
+      <section className="entry-card">
+        <p className="eyebrow">Local Branch</p>
+        <h1>Enter your email.</h1>
+        <form className="entry-form" onSubmit={submit}>
+          <input
+            autoFocus
+            placeholder="you@example.com"
+            required
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <button type="submit">Continue</button>
+        </form>
+        {status && <p className="form-status">{status}</p>}
       </section>
-      <section className="signal-strip">
-        <article>
-          <span>01</span>
-          <strong>Profiles become searchable</strong>
-          <p>Every signup is indexed by role, company, education, tools, and origin.</p>
-        </article>
-        <article>
-          <span>02</span>
-          <strong>Scores shape the graph</strong>
-          <p>Elastic relevance pulls the closest matches toward your node.</p>
-        </article>
-        <article>
-          <span>03</span>
-          <strong>Events grow the directory</strong>
-          <p>QR check-ins add attendees to the local tech memory.</p>
-        </article>
+      {showSignup && (
+        <SignupModal
+          initialEmail={email}
+          onClose={() => setShowSignup(false)}
+          onCreated={(user) => {
+            storeCurrentUser(user);
+            navigate("/network");
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+function NetworkPage() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [relatedUsers, setRelatedUsers] = useState([]);
+  const [status, setStatus] = useState("Loading your network...");
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadNetwork() {
+      const userId = getStoredUserId();
+      if (!userId) {
+        navigate("/");
+        return;
+      }
+
+      try {
+        const [profile, related] = await Promise.all([
+          api.getUser(userId),
+          api.relatedUsers(userId),
+        ]);
+        if (!ignore) {
+          setUser(profile);
+          setRelatedUsers(related);
+          setStatus(related.length ? `${related.length} shared-attribute connections` : "No shared-attribute connections yet");
+        }
+      } catch (error) {
+        if (!ignore) {
+          setStatus(error.message);
+        }
+      }
+    }
+
+    loadNetwork();
+    return () => {
+      ignore = true;
+    };
+  }, [navigate]);
+
+  return (
+    <main className="network-page page-enter">
+      <section className="network-command">
+        <p className="eyebrow">Your Network</p>
+        <h1>Your Network</h1>
+        <p>{status}</p>
+      </section>
+      <section className="graph-stage network-graph-stage">
+        {user ? (
+          <ForceGraph
+            centerUser={user}
+            users={relatedUsers}
+            onSelect={(selected) => {
+              if (selected?.id) {
+                navigate(`/profile/${selected.id}`);
+              }
+            }}
+          />
+        ) : (
+          <div className="empty-state">{status}</div>
+        )}
       </section>
     </main>
   );
@@ -160,47 +194,24 @@ function LandingPage() {
 
 function SearchPage() {
   const navigate = useNavigate();
-  const [query, setQuery] = useState("VS Code Python Canada");
-  const [users, setUsers] = useState(demoUsers);
-  const [status, setStatus] = useState("Ready");
-  const [health, setHealth] = useState(null);
-
-  useEffect(() => {
-    let ignore = false;
-
-    async function loadInitial() {
-      try {
-        const [healthData, usersData] = await Promise.all([
-          api.health(),
-          api.searchUsers("Python", 20),
-        ]);
-        if (!ignore) {
-          setHealth(healthData);
-          setUsers(usersData.length ? usersData : demoUsers);
-          setStatus("Elastic-backed graph ready");
-        }
-      } catch {
-        if (!ignore) {
-          setUsers(demoUsers);
-          setStatus("Demo graph loaded while backend catches up");
-        }
-      }
-    }
-
-    loadInitial();
-    return () => {
-      ignore = true;
-    };
-  }, []);
+  const [query, setQuery] = useState("");
+  const [users, setUsers] = useState([]);
+  const [status, setStatus] = useState("Search by role, company, education, editor, OS, first language, or origin.");
 
   async function runSearch(event) {
     event.preventDefault();
+    if (!query.trim()) {
+      setStatus("Enter an attribute to search.");
+      setUsers([]);
+      return;
+    }
+
     setStatus("Searching Elastic...");
 
     try {
       const results = await api.searchUsers(query, 20);
-      setUsers(results.length ? results : demoUsers);
-      setStatus(`${results.length || demoUsers.length} people mapped`);
+      setUsers(results);
+      setStatus(results.length ? `${results.length} people found` : "No matching people found");
     } catch (error) {
       setStatus(error.message);
     }
@@ -210,8 +221,8 @@ function SearchPage() {
     <main className="search-page page-enter">
       <section className="search-command">
         <div>
-          <p className="eyebrow">Graph search</p>
-          <h1>Search people by intent, not filters.</h1>
+          <p className="eyebrow">Search</p>
+          <h1>Search by any attribute.</h1>
         </div>
         <form onSubmit={runSearch}>
           <input
@@ -219,26 +230,17 @@ function SearchPage() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Try: VS Code, Python, UBC, Canada, founder"
           />
-          <button type="submit">Map matches</button>
+          <button type="submit">Search</button>
         </form>
         <div className="command-meta">
           <span>{status}</span>
-          <span>
-            Backend: <code>{health?.storage?.backend ?? "checking"}</code>
-          </span>
         </div>
       </section>
 
-      <section className="graph-stage">
-        <ForceGraph
-          centerUser={currentUser}
-          users={users}
-          onSelect={(selected) => {
-            if (selected?.id) {
-              navigate(`/profile/${selected.id}`);
-            }
-          }}
-        />
+      <section className="results-grid">
+        {users.map((user) => (
+          <UserCard key={user.id} user={user} onClick={() => navigate(`/profile/${user.id}`)} />
+        ))}
       </section>
     </main>
   );
@@ -247,10 +249,27 @@ function SearchPage() {
 function SignupPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+
+  return (
+    <main className="form-page page-enter">
+      <SignupModal
+        initialEmail={params.get("email") ?? ""}
+        eventId={params.get("event_id")}
+        onClose={() => navigate("/")}
+        onCreated={(user) => {
+          storeCurrentUser(user);
+          navigate("/network");
+        }}
+      />
+    </main>
+  );
+}
+
+function SignupModal({ initialEmail = "", eventId = null, onClose, onCreated }) {
   const [status, setStatus] = useState("");
   const [form, setForm] = useState({
     name: "",
-    email: params.get("email") ?? "",
+    email: initialEmail,
     role: "",
     company: "",
     education: "",
@@ -270,14 +289,13 @@ function SignupPage() {
     setStatus("Creating profile...");
 
     try {
-      const user = await api.createUser(form);
-      const eventId = params.get("event_id");
+      let user = await api.createUser(form);
 
       if (eventId) {
-        await api.confirmCheckin(form.email, eventId);
+        user = await api.confirmCheckin(form.email, eventId);
       }
 
-      navigate(`/profile/${user.id ?? encodeURIComponent(form.email)}`);
+      onCreated(user);
     } catch (error) {
       if (error.status === 409) {
         setStatus("That email already has a Local Branch profile. Use the event check-in flow with that email instead of signing up again.");
@@ -288,8 +306,9 @@ function SignupPage() {
   }
 
   return (
-    <main className="form-page page-enter">
-      <section className="form-card">
+    <div className="modal-backdrop">
+      <section className="form-card signup-modal">
+        <button className="modal-close" type="button" onClick={onClose}>Close</button>
         <p className="eyebrow">Join Local Branch</p>
         <h1>Create your attribute node.</h1>
         <form onSubmit={submit}>
@@ -308,15 +327,13 @@ function SignupPage() {
           {status && <p className="form-status">{status}</p>}
         </form>
       </section>
-    </main>
+    </div>
   );
 }
 
 function ProfilePage() {
   const { userId } = useParams();
-  const navigate = useNavigate();
   const [user, setUser] = useState(null);
-  const [relatedUsers, setRelatedUsers] = useState([]);
   const [eventsById, setEventsById] = useState({});
   const [status, setStatus] = useState("Loading profile...");
 
@@ -325,14 +342,12 @@ function ProfilePage() {
 
     async function loadProfile() {
       try {
-        const [data, related, events] = await Promise.all([
+        const [data, events] = await Promise.all([
           api.getUser(userId),
-          api.relatedUsers(userId).catch(() => []),
           api.listEvents().catch(() => []),
         ]);
         if (!ignore) {
           setUser(data);
-          setRelatedUsers(related);
           setEventsById(Object.fromEntries(events.map((event) => [event.id, event])));
           setStatus("");
         }
@@ -373,50 +388,27 @@ function ProfilePage() {
         )}
       </section>
       {user && (
-        <>
-          <section className="profile-grid">
-            <article className="profile-attributes-card">
-              <h2>Profile attributes</h2>
-              <AttributeGrid user={user} />
-            </article>
-            <article>
-              <h2>Events attended</h2>
-              {attendedEvents.length ? (
-                <div className="event-list">
-                  {attendedEvents.map((event) => (
-                    <div key={event.id} className="event-pill">
-                      <strong>{event.name}</strong>
-                      <span>{[event.location, formatDate(event.date)].filter(Boolean).join(" • ")}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p>No check-ins yet.</p>
-              )}
-            </article>
-          </section>
-          <section className="profile-graph-section">
-            <div className="profile-graph-copy">
-              <p className="eyebrow">Shared attribute graph</p>
-              <h2>Your local branch network</h2>
-              <p>
-                Nodes connect when another profile shares at least one profile attribute.
-                Stronger links mean more matching attributes.
-              </p>
-            </div>
-            <div className="profile-graph-stage">
-              <ForceGraph
-                centerUser={user}
-                users={relatedUsers}
-                onSelect={(selected) => {
-                  if (selected?.id) {
-                    navigate(`/profile/${selected.id}`);
-                  }
-                }}
-              />
-            </div>
-          </section>
-        </>
+        <section className="profile-grid">
+          <article className="profile-attributes-card">
+            <h2>Profile attributes</h2>
+            <AttributeGrid user={user} />
+          </article>
+          <article>
+            <h2>Events attended</h2>
+            {attendedEvents.length ? (
+              <div className="event-list">
+                {attendedEvents.map((event) => (
+                  <div key={event.id} className="event-pill">
+                    <strong>{event.name}</strong>
+                    <span>{[event.location, formatDate(event.date)].filter(Boolean).join(" • ")}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>No check-ins yet.</p>
+            )}
+          </article>
+        </section>
       )}
     </main>
   );
@@ -447,7 +439,8 @@ function CheckinPage() {
 
     try {
       const user = await api.confirmCheckin(email, eventId);
-      navigate(`/profile/${user.id ?? encodeURIComponent(email)}`);
+      storeCurrentUser(user);
+      navigate("/network");
     } catch (error) {
       setStatus(error.message);
     }
@@ -652,9 +645,7 @@ function ForceGraph({ centerUser, users, onSelect }) {
       .text((data) => `${data.name ?? data.title}\n${data.role ?? ""}\n${profileSummary(data)}`);
 
     node.on("click", (_, data) => {
-      if (!data.isCenter) {
-        onSelect(data);
-      }
+      onSelect(data);
     });
 
     simulation.on("tick", () => {
@@ -673,16 +664,18 @@ function ForceGraph({ centerUser, users, onSelect }) {
   return <svg ref={svgRef} className="force-graph" role="img" aria-label="Force directed people graph" />;
 }
 
-function GraphPreview() {
+function UserCard({ user, onClick }) {
   return (
-    <div className="graph-preview" aria-hidden="true">
-      <div className="preview-node node-you">You</div>
-      <div className="preview-node node-a">MC</div>
-      <div className="preview-node node-b">RP</div>
-      <div className="preview-node node-c">EB</div>
-      <div className="preview-orbit orbit-a" />
-      <div className="preview-orbit orbit-b" />
-    </div>
+    <button className="user-card" type="button" onClick={onClick}>
+      <div className="user-card-header">
+        <Avatar user={user} />
+        <div>
+          <strong>{user.name}</strong>
+          <span>{user.role}</span>
+        </div>
+      </div>
+      <AttributeGrid user={user} compact />
+    </button>
   );
 }
 
@@ -728,6 +721,20 @@ const api = {
       return normalizeUsers(fallback.users ?? fallback.records ?? []);
     }
   },
+  async getUserByEmail(email) {
+    try {
+      const data = await request(`/api/users/by-email?email=${encodeURIComponent(email)}`);
+      if (!data || data.error) {
+        return null;
+      }
+      return data;
+    } catch (error) {
+      if (error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  },
   async createUser(payload) {
     try {
       return await request("/api/users", jsonOptions(payload));
@@ -739,11 +746,6 @@ const api = {
     }
   },
   async getUser(userId) {
-    const demoUser = demoUsers.find((user) => user.id === userId);
-    if (demoUser) {
-      return demoUser;
-    }
-
     try {
       return await request(`/api/users/${encodeURIComponent(userId)}`);
     } catch (error) {
@@ -784,6 +786,21 @@ const api = {
     return data.user ?? data;
   },
 };
+
+function storeCurrentUser(user) {
+  if (!user?.id) {
+    return;
+  }
+
+  window.localStorage.setItem("localBranchUserId", user.id);
+  if (user.email) {
+    window.localStorage.setItem("localBranchUserEmail", user.email);
+  }
+}
+
+function getStoredUserId() {
+  return window.localStorage.getItem("localBranchUserId");
+}
 
 async function request(path, options = {}) {
   const response = await fetch(`${apiBaseUrl}${path}`, options);
