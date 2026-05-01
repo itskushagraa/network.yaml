@@ -12,16 +12,15 @@ class CreateRecordRequest(BaseModel):
 
 
 class CreateUserRequest(BaseModel):
-    user_type: str = "attendee"
     name: str
     email: str
     role: str
-    company: str = ""
-    location: str
-    skills: list[str]
-    bio: str = ""
-    linkedin_url: str | None = None
-    github_url: str | None = None
+    company: str
+    education: str
+    editor: str
+    os: str
+    first_programming_language: str
+    country_of_origin: str
 
 
 class CreateEventRequest(BaseModel):
