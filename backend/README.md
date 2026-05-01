@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI service intended for Vercel Services.
+FastAPI service intended for Vercel Services with Firestore as the production database.
 
 In production, Vercel mounts this service at `/backend` according to the root `vercel.json`.
 
@@ -22,6 +22,22 @@ On Vercel:
 
 - `/backend/health`
 - `/backend/api/message`
+- `/backend/api/items`
+
+## Storage
+
+Local development uses in-memory storage unless `STORAGE_BACKEND=firestore` is set.
+
+For Firestore in Vercel, configure:
+
+```text
+STORAGE_BACKEND=firestore
+FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_CLIENT_EMAIL=your-service-account@your-project.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n
+```
+
+The sample storage API stores flexible JSON documents in the `items` collection.
 
 ## Docker
 

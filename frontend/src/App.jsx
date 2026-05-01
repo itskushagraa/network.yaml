@@ -5,6 +5,7 @@ const apiBaseUrl = "/backend";
 
 function App() {
   const [status, setStatus] = useState({ state: "loading", data: null, error: null });
+  const [items, setItems] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -20,7 +21,17 @@ function App() {
         }
 
         const data = await response.json();
+        const itemsResponse = await fetch(`${apiBaseUrl}/api/items`, {
+          signal: controller.signal,
+        });
+
+        if (!itemsResponse.ok) {
+          throw new Error(`Items endpoint responded with ${itemsResponse.status}`);
+        }
+
+        const itemsData = await itemsResponse.json();
         setStatus({ state: "ready", data, error: null });
+        setItems(itemsData.items);
       } catch (error) {
         if (error.name !== "AbortError") {
           setStatus({ state: "error", data: null, error: error.message });
@@ -60,6 +71,17 @@ function App() {
               mounted at <code>/backend</code>. Error: {status.error}
             </p>
           )}
+        </div>
+
+        <div className="status-panel">
+          <div>
+            <span className="status-dot status-ready" />
+            <strong>Firestore-ready JSON storage</strong>
+          </div>
+          <p>
+            Sample item count: {items.length}. The backend uses in-memory storage
+            locally and switches to Firestore when configured in Vercel.
+          </p>
         </div>
 
         <div className="architecture-grid" aria-label="Architecture overview">

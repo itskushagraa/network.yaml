@@ -36,6 +36,21 @@ The frontend calls the backend with a relative URL:
 
 That avoids managing a separate API domain during the hackathon.
 
+## Database
+
+This template is set up for Firestore as the default real database.
+
+For local development, the backend uses in-memory JSON storage by default so the app runs without Firebase credentials. In Vercel, set `STORAGE_BACKEND=firestore` and provide Firebase service account environment variables.
+
+The API exposes generic JSON item endpoints so the team can start before the hackathon topic is known:
+
+- `POST /backend/api/items`
+- `GET /backend/api/items`
+- `GET /backend/api/items/{item_id}`
+- `DELETE /backend/api/items/{item_id}`
+
+The Firestore collection name is currently `items`.
+
 ## Local Development
 
 Backend:
@@ -70,6 +85,17 @@ In Vercel:
 4. Vercel should detect `frontend` and `backend` from `vercel.json`.
 5. Deploy.
 
+For Firestore-backed storage, add these Vercel environment variables:
+
+```text
+STORAGE_BACKEND=firestore
+FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_CLIENT_EMAIL=your-service-account@your-project.iam.gserviceaccount.com
+FIREBASE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n
+```
+
+Create the Firebase service account key from Firebase or Google Cloud IAM. Keep it server-side only; do not expose it to the React frontend.
+
 ## Optional Docker Path
 
 The backend still includes a `Dockerfile` in case the project later needs Cloud Run or another container platform. It is not needed for the default Vercel Services deployment.
@@ -81,6 +107,7 @@ Backend:
 - `GET /backend/` returns service metadata on Vercel.
 - `GET /backend/health` returns backend health on Vercel.
 - `GET /backend/api/message` returns a sample payload for the frontend on Vercel.
+- `GET /backend/api/items` returns sample JSON storage records on Vercel.
 
 Local backend without the Vercel route prefix:
 
