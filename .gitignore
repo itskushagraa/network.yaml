@@ -24,6 +24,5 @@ venv/
 .vercel/
 .coverage
 
-# Firebase service account keys
-*firebase-adminsdk*.json
+# Local service account keys
 serviceAccountKey.json

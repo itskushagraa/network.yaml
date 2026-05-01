@@ -4,19 +4,55 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 
+Record = dict[str, Any]
+
+SEED_RECORDS: list[Record] = [
+    {
+        "id": "sample-record-1",
+        "type": "profile",
+        "title": "Sample community profile",
+        "description": "A generic searchable record for validating Elastic indexing.",
+        "tags": ["community", "search", "demo"],
+    },
+    {
+        "id": "sample-record-2",
+        "type": "event",
+        "title": "Sample event activity",
+        "description": "A generic event-style record that can be found through Elastic search.",
+        "tags": ["event", "cloud", "template"],
+    },
+    {
+        "id": "sample-record-3",
+        "type": "resource",
+        "title": "Sample resource",
+        "description": "A flexible JSON document showing how future app data can be stored and searched.",
+        "tags": ["resource", "elastic", "json"],
+    },
+]
+
+
 class Storage(Protocol):
     name: str
 
-    def create_item(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def health(self) -> dict[str, Any]:
         ...
 
-    def list_items(self) -> list[dict[str, Any]]:
+    def seed_records(self) -> dict[str, Any]:
         ...
 
-    def get_item(self, item_id: str) -> dict[str, Any] | None:
+    def create_record(self, payload: Record) -> Record:
         ...
 
-    def delete_item(self, item_id: str) -> bool:
+    def list_records(self, limit: int = 25) -> list[Record]:
+        ...
+
+    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+        ...
+
+    def get_record(self, record_id: str) -> Record | None:
+        ...
+
+    def delete_record(self, record_id: str) -> bool:
         ...
 
 
@@ -24,94 +60,211 @@ class InMemoryStorage:
     name = "memory"
 
     def __init__(self) -> None:
-        self._items: dict[str, dict[str, Any]] = {}
+        self._records: dict[str, Record] = {}
+        self.seed_records()
 
-    def create_item(self, payload: dict[str, Any]) -> dict[str, Any]:
-        item = _new_item(payload)
-        self._items[item["id"]] = item
-        return item
+    def health(self) -> dict[str, Any]:
+        return {
+            "backend": self.name,
+            "configured": False,
+            "records": len(self._records),
+        }
 
-    def list_items(self) -> list[dict[str, Any]]:
+    def seed_records(self) -> dict[str, Any]:
+        for record in SEED_RECORDS:
+            seeded = _new_record(record)
+            self._records[seeded["id"]] = seeded
+        return {"backend": self.name, "indexed": len(SEED_RECORDS)}
+
+    def create_record(self, payload: Record) -> Record:
+        record = _new_record(payload)
+        self._records[record["id"]] = record
+        return record
+
+    def list_records(self, limit: int = 25) -> list[Record]:
         return sorted(
-            self._items.values(),
-            key=lambda item: item["createdAt"],
+            self._records.values(),
+            key=lambda record: record["createdAt"],
             reverse=True,
-        )
+        )[:limit]
 
-    def get_item(self, item_id: str) -> dict[str, Any] | None:
-        return self._items.get(item_id)
+    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+        terms = query.lower().split()
+        if not terms:
+            return self.list_records(limit=limit)
 
-    def delete_item(self, item_id: str) -> bool:
-        return self._items.pop(item_id, None) is not None
+        matches = [
+            record
+            for record in self._records.values()
+            if all(term in _search_blob(record) for term in terms)
+        ]
+        return matches[:limit]
+
+    def get_record(self, record_id: str) -> Record | None:
+        return self._records.get(record_id)
+
+    def delete_record(self, record_id: str) -> bool:
+        return self._records.pop(record_id, None) is not None
 
 
-class FirestoreStorage:
-    name = "firestore"
+class ElasticStorage:
+    name = "elastic"
 
     def __init__(self) -> None:
-        import firebase_admin
-        from firebase_admin import credentials, firestore
+        from elasticsearch import Elasticsearch
 
-        project_id = os.getenv("FIREBASE_PROJECT_ID")
-        client_email = os.getenv("FIREBASE_CLIENT_EMAIL")
-        private_key = os.getenv("FIREBASE_PRIVATE_KEY", "").replace("\\n", "\n")
+        api_key = os.getenv("ELASTIC_API_KEY")
+        cloud_id = os.getenv("ELASTIC_CLOUD_ID")
+        url = os.getenv("ELASTICSEARCH_URL")
 
-        if not project_id or not client_email or not private_key:
-            raise RuntimeError("Missing Firebase service account environment variables")
+        if not api_key or not (cloud_id or url):
+            raise RuntimeError("Missing Elastic environment variables")
 
-        if not firebase_admin._apps:
-            cred = credentials.Certificate(
-                {
-                    "type": "service_account",
-                    "project_id": project_id,
-                    "private_key": private_key,
-                    "client_email": client_email,
-                    "token_uri": "https://oauth2.googleapis.com/token",
+        if cloud_id:
+            self._client = Elasticsearch(cloud_id=cloud_id, api_key=api_key)
+        else:
+            self._client = Elasticsearch(hosts=[url], api_key=api_key)
+
+        self._index = os.getenv("ELASTIC_INDEX", "hackathon-records")
+        self._ensure_index()
+
+    def health(self) -> dict[str, Any]:
+        return {
+            "backend": self.name,
+            "configured": True,
+            "index": self._index,
+            "clusterReachable": self._client.ping(),
+        }
+
+    def seed_records(self) -> dict[str, Any]:
+        from elasticsearch.helpers import bulk
+
+        actions = [
+            {
+                "_op_type": "index",
+                "_index": self._index,
+                "_id": record["id"],
+                "_source": _new_record(record),
+            }
+            for record in SEED_RECORDS
+        ]
+        indexed, _ = bulk(self._client, actions, refresh=True)
+        return {"backend": self.name, "index": self._index, "indexed": indexed}
+
+    def create_record(self, payload: Record) -> Record:
+        record = _new_record(payload)
+        self._client.index(
+            index=self._index,
+            id=record["id"],
+            document=record,
+            refresh=True,
+        )
+        return record
+
+    def list_records(self, limit: int = 25) -> list[Record]:
+        response = self._client.search(
+            index=self._index,
+            size=limit,
+            query={"match_all": {}},
+            sort=[{"createdAt": {"order": "desc"}}],
+        )
+        return [_hit_to_record(hit) for hit in response["hits"]["hits"]]
+
+    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+        if not query.strip():
+            return self.list_records(limit=limit)
+
+        response = self._client.search(
+            index=self._index,
+            size=limit,
+            query={
+                "multi_match": {
+                    "query": query,
+                    "fields": [
+                        "title^4",
+                        "name^4",
+                        "description^3",
+                        "type^2",
+                        "tags^2",
+                        "data.*",
+                    ],
+                    "fuzziness": "AUTO",
                 }
-            )
-            firebase_admin.initialize_app(cred)
+            },
+        )
+        return [_hit_to_record(hit) for hit in response["hits"]["hits"]]
 
-        self._collection = firestore.client().collection("items")
-
-    def create_item(self, payload: dict[str, Any]) -> dict[str, Any]:
-        item = _new_item(payload)
-        self._collection.document(item["id"]).set(item)
-        return item
-
-    def list_items(self) -> list[dict[str, Any]]:
-        query = self._collection.order_by("createdAt", direction="DESCENDING")
-        return [_doc_to_item(doc) for doc in query.stream()]
-
-    def get_item(self, item_id: str) -> dict[str, Any] | None:
-        snapshot = self._collection.document(item_id).get()
-        if not snapshot.exists:
+    def get_record(self, record_id: str) -> Record | None:
+        response = self._client.options(ignore_status=404).get(
+            index=self._index,
+            id=record_id,
+        )
+        if not response.get("found"):
             return None
-        return _doc_to_item(snapshot)
+        return response["_source"]
 
-    def delete_item(self, item_id: str) -> bool:
-        if self.get_item(item_id) is None:
-            return False
-        self._collection.document(item_id).delete()
-        return True
+    def delete_record(self, record_id: str) -> bool:
+        response = self._client.options(ignore_status=404).delete(
+            index=self._index,
+            id=record_id,
+            refresh=True,
+        )
+        return response.get("result") == "deleted"
+
+    def _ensure_index(self) -> None:
+        if self._client.indices.exists(index=self._index):
+            return
+
+        self._client.indices.create(
+            index=self._index,
+            mappings={
+                "dynamic": True,
+                "properties": {
+                    "createdAt": {"type": "date"},
+                    "updatedAt": {"type": "date"},
+                    "type": {"type": "keyword"},
+                    "tags": {"type": "keyword"},
+                },
+            },
+        )
 
 
 def get_storage() -> Storage:
-    if os.getenv("STORAGE_BACKEND", "").lower() == "firestore":
-        return FirestoreStorage()
+    if os.getenv("ELASTIC_API_KEY") and (
+        os.getenv("ELASTIC_CLOUD_ID") or os.getenv("ELASTICSEARCH_URL")
+    ):
+        return ElasticStorage()
     return InMemoryStorage()
 
 
-def _new_item(payload: dict[str, Any]) -> dict[str, Any]:
+def _new_record(payload: Record) -> Record:
     now = datetime.now(UTC).isoformat()
-    return {
-        "id": str(uuid.uuid4()),
-        "data": payload,
-        "createdAt": now,
-        "updatedAt": now,
-    }
+    record = dict(payload)
+    record.setdefault("id", str(uuid.uuid4()))
+    record.setdefault("data", {})
+    record.setdefault("createdAt", now)
+    record["updatedAt"] = now
+    return record
 
 
-def _doc_to_item(snapshot: Any) -> dict[str, Any]:
-    data = snapshot.to_dict() or {}
-    data["id"] = data.get("id", snapshot.id)
-    return data
+def _hit_to_record(hit: Record) -> Record:
+    record = dict(hit["_source"])
+    record["_score"] = hit.get("_score")
+    return record
+
+
+def _search_blob(record: Record) -> str:
+    values: list[str] = []
+
+    def collect(value: Any) -> None:
+        if isinstance(value, dict):
+            for nested in value.values():
+                collect(nested)
+        elif isinstance(value, list):
+            for nested in value:
+                collect(nested)
+        else:
+            values.append(str(value))
+
+    collect(record)
+    return " ".join(values).lower()

@@ -1,6 +1,6 @@
 # Hackathon Starter Architecture
 
-This repository is a deployable baseline for a hackathon project before the actual product idea is known.
+This repository is a deployable baseline for a hackathon project using Vercel, React, FastAPI, and Elastic.
 
 ## Structure
 
@@ -28,28 +28,13 @@ https://your-app.vercel.app/                 -> React frontend
 https://your-app.vercel.app/backend/health   -> FastAPI backend
 ```
 
-The frontend calls the backend with a relative URL:
+The backend connects to Elastic when Elastic environment variables are configured. Elastic is the intended deployed data/search service for flexible JSON records.
 
 ```text
-/backend/api/message
+Browser -> Vercel React app -> Vercel FastAPI service -> Elastic
 ```
 
-That avoids managing a separate API domain during the hackathon.
-
-## Database
-
-This template is set up for Firestore as the default real database.
-
-For local development, the backend uses in-memory JSON storage by default so the app runs without Firebase credentials. In Vercel, set `STORAGE_BACKEND=firestore` and provide Firebase service account environment variables.
-
-The API exposes generic JSON item endpoints so the team can start before the hackathon topic is known:
-
-- `POST /backend/api/items`
-- `GET /backend/api/items`
-- `GET /backend/api/items/{item_id}`
-- `DELETE /backend/api/items/{item_id}`
-
-The Firestore collection name is currently `items`.
+For local development without Elastic credentials, the backend uses in-memory sample records so the app still runs.
 
 ## Local Development
 
@@ -83,34 +68,54 @@ In Vercel:
 2. Choose the `Services` application preset.
 3. Keep the root directory as the repository root.
 4. Vercel should detect `frontend` and `backend` from `vercel.json`.
-5. Deploy.
+5. Add the environment variables below.
+6. Deploy or redeploy.
 
-For Firestore-backed storage, add these Vercel environment variables:
+Required app environment variables:
 
 ```text
-STORAGE_BACKEND=firestore
-FIREBASE_PROJECT_ID=your-firebase-project-id
-FIREBASE_CLIENT_EMAIL=your-service-account@your-project.iam.gserviceaccount.com
-FIREBASE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n
+APP_NAME=Merge Conflicts API
+APP_ENV=production
 ```
 
-Create the Firebase service account key from Firebase or Google Cloud IAM. Keep it server-side only; do not expose it to the React frontend.
+Required Elastic environment variables:
+
+```text
+ELASTICSEARCH_URL=https://your-elastic-endpoint
+ELASTIC_API_KEY=your-elastic-api-key
+ELASTIC_INDEX=hackathon-records
+```
+
+Alternative Elastic connection:
+
+```text
+ELASTIC_CLOUD_ID=your-cloud-id
+ELASTIC_API_KEY=your-elastic-api-key
+ELASTIC_INDEX=hackathon-records
+```
+
+Use either `ELASTICSEARCH_URL` or `ELASTIC_CLOUD_ID`; you do not need both.
+
+## Useful Endpoints
+
+Backend on Vercel:
+
+- `GET /backend/` returns service metadata.
+- `GET /backend/health` returns backend and Elastic connection status.
+- `GET /backend/api/message` returns a sample backend message.
+- `POST /backend/api/seed` indexes generic sample records.
+- `POST /backend/api/records` creates a flexible JSON record.
+- `GET /backend/api/records` lists records.
+- `GET /backend/api/search?q=sample` searches records through Elastic.
+
+Local backend without the Vercel route prefix:
+
+- `GET /health`
+- `POST /api/seed`
+- `POST /api/records`
+- `GET /api/records`
+- `GET /api/search?q=sample`
 
 ## Optional Docker Path
 
 The backend still includes a `Dockerfile` in case the project later needs Cloud Run or another container platform. It is not needed for the default Vercel Services deployment.
-
-## Useful Endpoints
-
-Backend:
-
-- `GET /backend/` returns service metadata on Vercel.
-- `GET /backend/health` returns backend health on Vercel.
-- `GET /backend/api/message` returns a sample payload for the frontend on Vercel.
-- `GET /backend/api/items` returns sample JSON storage records on Vercel.
-
-Local backend without the Vercel route prefix:
-
-- `GET /` returns service metadata.
-- `GET /health` returns backend health.
-- `GET /api/message` returns a sample payload for the frontend.
