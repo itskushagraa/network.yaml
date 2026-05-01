@@ -1,6 +1,7 @@
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime, timezone
+from functools import lru_cache
 from typing import Any, Protocol
 
 
@@ -229,6 +230,7 @@ class ElasticStorage:
         )
 
 
+@lru_cache
 def get_storage() -> Storage:
     if os.getenv("ELASTIC_API_KEY") and (
         os.getenv("ELASTIC_CLOUD_ID") or os.getenv("ELASTICSEARCH_URL")
@@ -238,7 +240,7 @@ def get_storage() -> Storage:
 
 
 def _new_record(payload: Record) -> Record:
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     record = dict(payload)
     record.setdefault("id", str(uuid.uuid4()))
     record.setdefault("data", {})
