@@ -19,10 +19,22 @@ const currentUser = {
   name: "You",
   role: "Local Branch Explorer",
   company: "Vancouver Tech",
-  location: "Vancouver, BC",
-  skills: ["Community", "Search", "Cloud"],
-  bio: "Your node anchors the graph. Search finds people around you.",
+  education: "University of British Columbia",
+  editor: "VS Code",
+  os: "macOS",
+  first_programming_language: "Python",
+  country_of_origin: "Canada",
 };
+
+const profileAttributes = [
+  { key: "role", label: "Role" },
+  { key: "company", label: "Company" },
+  { key: "education", label: "Education" },
+  { key: "editor", label: "Editor" },
+  { key: "os", label: "OS" },
+  { key: "first_programming_language", label: "First language" },
+  { key: "country_of_origin", label: "Origin" },
+];
 
 const demoUsers = [
   {
@@ -30,9 +42,11 @@ const demoUsers = [
     name: "Maya Chen",
     role: "Platform Engineer",
     company: "Northstar Cloud",
-    location: "Vancouver, BC",
-    skills: ["Kubernetes", "Python", "Elastic"],
-    bio: "Builds observable cloud infrastructure and incident response tooling.",
+    education: "Simon Fraser University",
+    editor: "VS Code",
+    os: "macOS",
+    first_programming_language: "Python",
+    country_of_origin: "Canada",
     score: 9.8,
   },
   {
@@ -40,9 +54,11 @@ const demoUsers = [
     name: "Ravi Patel",
     role: "AI Product Engineer",
     company: "SignalForge",
-    location: "Vancouver, BC",
-    skills: ["React", "LLMs", "Search"],
-    bio: "Turns messy product ideas into fast AI-assisted workflows.",
+    education: "University of British Columbia",
+    editor: "Neovim",
+    os: "Linux",
+    first_programming_language: "JavaScript",
+    country_of_origin: "India",
     score: 7.4,
   },
   {
@@ -50,9 +66,11 @@ const demoUsers = [
     name: "Elena Brooks",
     role: "Security Lead",
     company: "HarborSec",
-    location: "Vancouver, BC",
-    skills: ["Security", "GCP", "Threat Detection"],
-    bio: "Works on abuse prevention and secure cloud systems.",
+    education: "BCIT",
+    editor: "IntelliJ IDEA",
+    os: "Windows",
+    first_programming_language: "Java",
+    country_of_origin: "United States",
     score: 6.6,
   },
 ];
@@ -104,9 +122,9 @@ function LandingPage() {
           <p className="eyebrow">Elastic-powered people discovery</p>
           <h1>Find anyone in your local tech community.</h1>
           <p className="lede">
-            Local Branch turns meetup and hackathon attendance into a living,
+            Local Branch turns simple profile attributes into a living,
             searchable graph of builders, operators, founders, designers, and
-            students around Vancouver.
+            students around the room.
           </p>
           <div className="hero-actions">
             <Link className="primary-cta" to="/search">
@@ -123,7 +141,7 @@ function LandingPage() {
         <article>
           <span>01</span>
           <strong>Profiles become searchable</strong>
-          <p>Every signup is indexed into Elastic as a discoverable person.</p>
+          <p>Every signup is indexed by role, company, education, tools, and origin.</p>
         </article>
         <article>
           <span>02</span>
@@ -141,9 +159,9 @@ function LandingPage() {
 }
 
 function SearchPage() {
-  const [query, setQuery] = useState("Kubernetes DevOps Vancouver");
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("VS Code Python Canada");
   const [users, setUsers] = useState(demoUsers);
-  const [selectedUser, setSelectedUser] = useState(null);
   const [status, setStatus] = useState("Ready");
   const [health, setHealth] = useState(null);
 
@@ -154,7 +172,7 @@ function SearchPage() {
       try {
         const [healthData, usersData] = await Promise.all([
           api.health(),
-          api.searchUsers("Vancouver", 20),
+          api.searchUsers("Python", 20),
         ]);
         if (!ignore) {
           setHealth(healthData);
@@ -182,20 +200,7 @@ function SearchPage() {
     try {
       const results = await api.searchUsers(query, 20);
       setUsers(results.length ? results : demoUsers);
-      setSelectedUser(null);
       setStatus(`${results.length || demoUsers.length} people mapped`);
-    } catch (error) {
-      setStatus(error.message);
-    }
-  }
-
-  async function seedUsers() {
-    setStatus("Seeding demo data...");
-    try {
-      const result = await api.seed();
-      setStatus(`Seeded ${result.indexed ?? "demo"} records`);
-      const results = await api.searchUsers(query, 20);
-      setUsers(results.length ? results : demoUsers);
     } catch (error) {
       setStatus(error.message);
     }
@@ -212,7 +217,7 @@ function SearchPage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Try: DevOps engineers in Vancouver who know Kubernetes"
+            placeholder="Try: VS Code, Python, UBC, Canada, founder"
           />
           <button type="submit">Map matches</button>
         </form>
@@ -221,9 +226,6 @@ function SearchPage() {
           <span>
             Backend: <code>{health?.storage?.backend ?? "checking"}</code>
           </span>
-          <button type="button" onClick={seedUsers}>
-            Seed demo data
-          </button>
         </div>
       </section>
 
@@ -231,11 +233,11 @@ function SearchPage() {
         <ForceGraph
           centerUser={currentUser}
           users={users}
-          onSelect={setSelectedUser}
-        />
-        <ProfilePanel
-          user={selectedUser}
-          onClose={() => setSelectedUser(null)}
+          onSelect={(selected) => {
+            if (selected?.id) {
+              navigate(`/profile/${selected.id}`);
+            }
+          }}
         />
       </section>
     </main>
@@ -247,16 +249,15 @@ function SignupPage() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState("");
   const [form, setForm] = useState({
-    user_type: "attendee",
     name: "",
     email: params.get("email") ?? "",
     role: "",
     company: "",
-    location: "Vancouver, BC",
-    skills: "",
-    bio: "",
-    linkedin_url: "",
-    github_url: "",
+    education: "",
+    editor: "",
+    os: "",
+    first_programming_language: "",
+    country_of_origin: "",
   });
 
   function updateField(event) {
@@ -269,10 +270,7 @@ function SignupPage() {
     setStatus("Creating profile...");
 
     try {
-      const user = await api.createUser({
-        ...form,
-        skills: splitSkills(form.skills),
-      });
+      const user = await api.createUser(form);
       const eventId = params.get("event_id");
 
       if (eventId) {
@@ -293,42 +291,17 @@ function SignupPage() {
     <main className="form-page page-enter">
       <section className="form-card">
         <p className="eyebrow">Join Local Branch</p>
-        <h1>Create your discoverable node.</h1>
+        <h1>Create your attribute node.</h1>
         <form onSubmit={submit}>
-          <div className="role-toggle">
-            <label>
-              <input
-                checked={form.user_type === "attendee"}
-                name="user_type"
-                onChange={updateField}
-                type="radio"
-                value="attendee"
-              />
-              Attendee
-            </label>
-            <label>
-              <input
-                checked={form.user_type === "organizer"}
-                name="user_type"
-                onChange={updateField}
-                type="radio"
-                value="organizer"
-              />
-              Organizer
-            </label>
-          </div>
           <Field label="Name" name="name" onChange={updateField} required value={form.name} />
           <Field label="Email" name="email" onChange={updateField} required type="email" value={form.email} />
           <Field label="Role / Job Title" name="role" onChange={updateField} required value={form.role} />
-          <Field label="Company" name="company" onChange={updateField} value={form.company} />
-          <Field label="Location" name="location" onChange={updateField} required value={form.location} />
-          <Field label="Skills" name="skills" onChange={updateField} placeholder="Python, Kubernetes, React" required value={form.skills} />
-          <label className="field field-full">
-            <span>Bio</span>
-            <textarea name="bio" onChange={updateField} value={form.bio} />
-          </label>
-          <Field label="LinkedIn URL" name="linkedin_url" onChange={updateField} value={form.linkedin_url} />
-          <Field label="GitHub URL" name="github_url" onChange={updateField} value={form.github_url} />
+          <Field label="Company" name="company" onChange={updateField} required value={form.company} />
+          <Field label="Education" name="education" onChange={updateField} required value={form.education} />
+          <Field label="Editor" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ" required value={form.editor} />
+          <Field label="OS" name="os" onChange={updateField} placeholder="macOS, Linux, Windows" required value={form.os} />
+          <Field label="First programming language" name="first_programming_language" onChange={updateField} required value={form.first_programming_language} />
+          <Field label="Country of origin" name="country_of_origin" onChange={updateField} required value={form.country_of_origin} />
           <button className="primary-cta" type="submit">
             Create profile
           </button>
@@ -341,7 +314,9 @@ function SignupPage() {
 
 function ProfilePage() {
   const { userId } = useParams();
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
+  const [relatedUsers, setRelatedUsers] = useState([]);
   const [eventsById, setEventsById] = useState({});
   const [status, setStatus] = useState("Loading profile...");
 
@@ -350,12 +325,14 @@ function ProfilePage() {
 
     async function loadProfile() {
       try {
-        const [data, events] = await Promise.all([
+        const [data, related, events] = await Promise.all([
           api.getUser(userId),
+          api.relatedUsers(userId).catch(() => []),
           api.listEvents().catch(() => []),
         ]);
         if (!ignore) {
           setUser(data);
+          setRelatedUsers(related);
           setEventsById(Object.fromEntries(events.map((event) => [event.id, event])));
           setStatus("");
         }
@@ -388,7 +365,7 @@ function ProfilePage() {
             <div>
               <p className="eyebrow">Profile</p>
               <h1>{user.name ?? user.title ?? "Local Branch member"}</h1>
-              <p>{[user.role, user.company, user.location].filter(Boolean).join(" • ")}</p>
+              <p>{[user.role, user.company, user.education].filter(Boolean).join(" • ")}</p>
             </div>
           </>
         ) : (
@@ -396,39 +373,50 @@ function ProfilePage() {
         )}
       </section>
       {user && (
-        <section className="profile-grid">
-          <article>
-            <h2>Bio</h2>
-            <p>{user.bio ?? user.description ?? "No bio yet."}</p>
-          </article>
-          <article>
-            <h2>Skills</h2>
-            <div className="tag-list">
-              {(user.skills ?? user.tags ?? []).map((skill) => (
-                <span key={skill}>{skill}</span>
-              ))}
+        <>
+          <section className="profile-grid">
+            <article className="profile-attributes-card">
+              <h2>Profile attributes</h2>
+              <AttributeGrid user={user} />
+            </article>
+            <article>
+              <h2>Events attended</h2>
+              {attendedEvents.length ? (
+                <div className="event-list">
+                  {attendedEvents.map((event) => (
+                    <div key={event.id} className="event-pill">
+                      <strong>{event.name}</strong>
+                      <span>{[event.location, formatDate(event.date)].filter(Boolean).join(" • ")}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p>No check-ins yet.</p>
+              )}
+            </article>
+          </section>
+          <section className="profile-graph-section">
+            <div className="profile-graph-copy">
+              <p className="eyebrow">Shared attribute graph</p>
+              <h2>Your local branch network</h2>
+              <p>
+                Nodes connect when another profile shares at least one profile attribute.
+                Stronger links mean more matching attributes.
+              </p>
             </div>
-          </article>
-          <article>
-            <h2>Events attended</h2>
-            {attendedEvents.length ? (
-              <div className="event-list">
-                {attendedEvents.map((event) => (
-                  <div key={event.id} className="event-pill">
-                    <strong>{event.name}</strong>
-                    <span>{[event.location, formatDate(event.date)].filter(Boolean).join(" • ")}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p>No check-ins yet.</p>
-            )}
-          </article>
-          <article>
-            <h2>Links</h2>
-            <p>{user.linkedin_url || user.github_url ? "Links available on profile data." : "No links yet."}</p>
-          </article>
-        </section>
+            <div className="profile-graph-stage">
+              <ForceGraph
+                centerUser={user}
+                users={relatedUsers}
+                onSelect={(selected) => {
+                  if (selected?.id) {
+                    navigate(`/profile/${selected.id}`);
+                  }
+                }}
+              />
+            </div>
+          </section>
+        </>
       )}
     </main>
   );
@@ -590,7 +578,7 @@ function ForceGraph({ centerUser, users, onSelect }) {
 
     for (let i = 0; i < users.length; i += 1) {
       for (let j = i + 1; j < users.length; j += 1) {
-        const shared = sharedSkills(users[i], users[j]);
+        const shared = sharedProfileAttributes(users[i], users[j]);
         if (shared.length > 0) {
           links.push({
             source: users[i].id,
@@ -661,7 +649,7 @@ function ForceGraph({ centerUser, users, onSelect }) {
       .text((data) => initials(data.name ?? data.title ?? "LB"));
 
     node.append("title")
-      .text((data) => `${data.name ?? data.title}\n${data.role ?? ""}\n${(data.skills ?? []).slice(0, 3).join(", ")}`);
+      .text((data) => `${data.name ?? data.title}\n${data.role ?? ""}\n${profileSummary(data)}`);
 
     node.on("click", (_, data) => {
       if (!data.isCenter) {
@@ -698,27 +686,16 @@ function GraphPreview() {
   );
 }
 
-function ProfilePanel({ user, onClose }) {
+function AttributeGrid({ user, compact = false }) {
   return (
-    <aside className={`profile-panel ${user ? "open" : ""}`}>
-      {user && (
-        <>
-          <button type="button" onClick={onClose}>Close</button>
-          <Avatar user={user} large />
-          <h2>{user.name ?? user.title}</h2>
-          <p>{[user.role, user.company, user.location].filter(Boolean).join(" • ")}</p>
-          <p>{user.bio ?? user.description}</p>
-          <div className="tag-list">
-            {(user.skills ?? user.tags ?? []).map((skill) => (
-              <span key={skill}>{skill}</span>
-            ))}
-          </div>
-          <Link className="secondary-cta wide" to={`/profile/${user.id}`}>
-            Open full profile
-          </Link>
-        </>
-      )}
-    </aside>
+    <div className={`attribute-grid ${compact ? "compact" : ""}`}>
+      {profileAttributes.map((attribute) => (
+        <div key={attribute.key} className="attribute-pill">
+          <span>{attribute.label}</span>
+          <strong>{user[attribute.key] || "Unknown"}</strong>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -738,9 +715,6 @@ function Avatar({ user, large = false }) {
 const api = {
   async health() {
     return request("/health");
-  },
-  async seed() {
-    return request("/api/seed", { method: "POST" });
   },
   async searchUsers(query, limit = 20) {
     try {
@@ -765,6 +739,11 @@ const api = {
     }
   },
   async getUser(userId) {
+    const demoUser = demoUsers.find((user) => user.id === userId);
+    if (demoUser) {
+      return demoUser;
+    }
+
     try {
       return await request(`/api/users/${encodeURIComponent(userId)}`);
     } catch (error) {
@@ -773,6 +752,10 @@ const api = {
       }
       return request(`/api/records/${encodeURIComponent(userId)}`);
     }
+  },
+  async relatedUsers(userId, limit = 30) {
+    const data = await request(`/api/users/${encodeURIComponent(userId)}/related?limit=${limit}`);
+    return normalizeUsers(data.users ?? []);
   },
   async createEvent(payload) {
     try {
@@ -846,28 +829,33 @@ function normalizeUsers(users) {
   return users.map((user) => ({
     ...user,
     score: user.score ?? user._score ?? 1,
-    skills: Array.isArray(user.skills)
-      ? user.skills
-      : splitSkills(user.skills ?? user.tags?.join(",") ?? ""),
     name: user.name ?? user.title ?? user.email ?? "Unnamed member",
     role: user.role ?? user.type ?? "Community member",
+    company: user.company ?? "",
+    education: user.education ?? "",
+    editor: user.editor ?? "",
+    os: user.os ?? "",
+    first_programming_language: user.first_programming_language ?? "",
+    country_of_origin: user.country_of_origin ?? "",
   }));
 }
 
-function splitSkills(value) {
-  if (Array.isArray(value)) {
-    return value;
-  }
-
-  return String(value)
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+function sharedProfileAttributes(first, second) {
+  return profileAttributes
+    .filter((attribute) => normalizeMatch(first[attribute.key]) && normalizeMatch(first[attribute.key]) === normalizeMatch(second[attribute.key]))
+    .map((attribute) => attribute.key);
 }
 
-function sharedSkills(first, second) {
-  const a = new Set((first.skills ?? []).map((skill) => skill.toLowerCase()));
-  return (second.skills ?? []).filter((skill) => a.has(skill.toLowerCase()));
+function normalizeMatch(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function profileSummary(user) {
+  return profileAttributes
+    .slice(1, 4)
+    .map((attribute) => user[attribute.key])
+    .filter(Boolean)
+    .join(" • ");
 }
 
 function formatDate(value) {

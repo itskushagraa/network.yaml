@@ -13,16 +13,29 @@ MAX_PAGE_SIZE = 100
 ELASTIC_INDEX = os.getenv("ELASTIC_INDEX", "hackathon-records")
 
 # Local Branch indices
-LOCAL_BRANCH_USERS_INDEX = os.getenv("LOCAL_BRANCH_USERS_INDEX", "local-branch-users")
+LOCAL_BRANCH_USERS_INDEX = os.getenv("LOCAL_BRANCH_USERS_INDEX", "local-branch-users-v2")
 LOCAL_BRANCH_EVENTS_INDEX = os.getenv("LOCAL_BRANCH_EVENTS_INDEX", "local-branch-events")
+
+USER_PROFILE_FIELDS = [
+    "name",
+    "role",
+    "company",
+    "education",
+    "editor",
+    "os",
+    "first_programming_language",
+    "country_of_origin",
+]
 
 # Search configuration
 USER_SEARCH_FIELDS = [
     "name^3",
     "role^3",
-    "skills^4",
-    "bio^2",
-    "company",
-    "location",
+    "company^2",
+    "education^2",
+    "editor^2",
+    "os^2",
+    "first_programming_language^2",
+    "country_of_origin^2",
 ]
 SEARCH_FUZZINESS = "AUTO"
