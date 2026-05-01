@@ -19,6 +19,7 @@ class UserService:
 
     def create_user(self, request: CreateUserRequest) -> dict[str, Any]:
         """Create a new user in Elastic."""
+        self._ensure_user_index()
         payload = request.model_dump(exclude_none=True)
         payload["email"] = payload["email"].strip().lower()
         for field in USER_PROFILE_FIELDS:
@@ -47,6 +48,7 @@ class UserService:
 
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         """Get user by email."""
+        self._ensure_user_index()
         normalized_email = email.strip().lower()
         # For Elastic, we need direct access to search with term query
         if hasattr(self.storage, "_client"):
@@ -76,6 +78,7 @@ class UserService:
 
     def search_users(self, query: str, limit: int = 20) -> dict[str, Any]:
         """Search users with relevance scoring."""
+        self._ensure_user_index()
         if not query.strip():
             users = self.storage.list_records(limit=limit, index=LOCAL_BRANCH_USERS_INDEX)
             return {"query": "", "count": len(users), "users": users}
@@ -168,6 +171,11 @@ class UserService:
         return self.storage.create_record(
             user_data, index=LOCAL_BRANCH_USERS_INDEX
         )
+
+    def _ensure_user_index(self) -> None:
+        """Create the explicit users index before read-first flows hit Elastic."""
+        if hasattr(self.storage, "_ensure_index"):
+            self.storage._ensure_index(LOCAL_BRANCH_USERS_INDEX)
 
 
 def _normalize_match_value(value: Any) -> str:

@@ -199,6 +199,7 @@ class ElasticStorage:
 
     def list_records(self, limit: int = 25, index: str | None = None) -> list[Record]:
         idx = index or self._index
+        self._ensure_index(idx)
         sort_field = "created_at" if index and ("users" in index or "events" in index) else "createdAt"
         response = self._client.search(
             index=idx,
@@ -210,6 +211,7 @@ class ElasticStorage:
 
     def search_records(self, query: str, limit: int = 25, index: str | None = None) -> list[Record]:
         idx = index or self._index
+        self._ensure_index(idx)
         if not query.strip():
             return self.list_records(limit=limit, index=idx)
 
@@ -235,6 +237,7 @@ class ElasticStorage:
 
     def get_record(self, record_id: str, index: str | None = None) -> Record | None:
         idx = index or self._index
+        self._ensure_index(idx)
         response = self._client.options(ignore_status=404).get(
             index=idx,
             id=record_id,
@@ -245,6 +248,7 @@ class ElasticStorage:
 
     def delete_record(self, record_id: str, index: str | None = None) -> bool:
         idx = index or self._index
+        self._ensure_index(idx)
         response = self._client.options(ignore_status=404).delete(
             index=idx,
             id=record_id,
