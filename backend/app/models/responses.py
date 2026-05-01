@@ -1,6 +1,6 @@
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class HealthResponse(BaseModel):
@@ -30,31 +30,24 @@ class RootResponse(BaseModel):
 
 class UserResponse(BaseModel):
     id: str
+    user_type: str
     name: str
     email: str
     role: str
     company: str
-    education: str = ""
-    editor: str = ""
-    os: str = ""
-    first_programming_language: str = ""
-    country_of_origin: str = ""
-    events_attended: list[str] = Field(default_factory=list)
+    location: str
+    skills: list[str]
+    bio: str
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    events_attended: list[str]
     created_at: str
     updated_at: str
     score: float | None = None
-    shared_count: int | None = None
-    shared_attributes: list[str] = Field(default_factory=list)
 
 
 class UserSearchResponse(BaseModel):
     query: str
-    count: int
-    users: list[UserResponse]
-
-
-class RelatedUsersResponse(BaseModel):
-    user_id: str
     count: int
     users: list[UserResponse]
 

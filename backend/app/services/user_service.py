@@ -2,11 +2,11 @@ from typing import Any
 from datetime import datetime, timezone
 import uuid
 
+from app.models.domain import User
 from app.models.requests import CreateUserRequest
 from app.services.storage import Storage
 from app.utilities.constants import (
     LOCAL_BRANCH_USERS_INDEX,
-    USER_PROFILE_FIELDS,
     USER_SEARCH_FIELDS,
     SEARCH_FUZZINESS,
 )
@@ -21,8 +21,6 @@ class UserService:
         """Create a new user in Elastic."""
         payload = request.model_dump(exclude_none=True)
         payload["email"] = payload["email"].strip().lower()
-        for field in USER_PROFILE_FIELDS:
-            payload[field] = str(payload.get(field, "")).strip()
 
         existing_user = self.get_user_by_email(payload["email"])
         if existing_user is not None:
@@ -31,6 +29,7 @@ class UserService:
         now = datetime.now(timezone.utc).isoformat()
         user_data = {
             "id": str(uuid.uuid4()),
+            "user_type": "attendee",
             **payload,
             "events_attended": [],
             "created_at": now,
@@ -97,49 +96,10 @@ class UserService:
                 for hit in response["hits"]["hits"]
             ]
         else:
-            users = [
-                {**user, "score": 1}
-                for user in self.storage.list_records(limit=100, index=LOCAL_BRANCH_USERS_INDEX)
-                if _matches_profile_query(user, query)
-            ][:limit]
+            # For InMemoryStorage, do basic search
+            users = self.storage.search_records(query, limit=limit, index=LOCAL_BRANCH_USERS_INDEX)
             
         return {"query": query, "count": len(users), "users": users}
-
-    def get_related_users(self, user_id: str, limit: int = 30) -> dict[str, Any]:
-        """Return users that share at least one public profile attribute."""
-        current_user = self.get_user(user_id)
-        users = self.storage.list_records(limit=100, index=LOCAL_BRANCH_USERS_INDEX)
-        related_users: list[dict[str, Any]] = []
-
-        for user in users:
-            if user.get("id") == user_id:
-                continue
-
-            shared_attributes = _shared_profile_attributes(current_user, user)
-            if not shared_attributes:
-                continue
-
-            related_users.append(
-                {
-                    **user,
-                    "shared_count": len(shared_attributes),
-                    "shared_attributes": shared_attributes,
-                    "score": len(shared_attributes),
-                }
-            )
-
-        related_users.sort(
-            key=lambda user: (
-                user.get("shared_count", 0),
-                str(user.get("updated_at") or user.get("updatedAt") or ""),
-            ),
-            reverse=True,
-        )
-        return {
-            "user_id": user_id,
-            "count": len(related_users[:limit]),
-            "users": related_users[:limit],
-        }
 
     def update_user_events(
         self, user_id: str, event_id: str
@@ -168,26 +128,3 @@ class UserService:
         return self.storage.create_record(
             user_data, index=LOCAL_BRANCH_USERS_INDEX
         )
-
-
-def _normalize_match_value(value: Any) -> str:
-    return str(value or "").strip().lower()
-
-
-def _matches_profile_query(user: dict[str, Any], query: str) -> bool:
-    terms = [term for term in query.lower().split() if term]
-    if not terms:
-        return True
-
-    values = [_normalize_match_value(user.get(field)) for field in USER_PROFILE_FIELDS]
-    return any(term in value for term in terms for value in values)
-
-
-def _shared_profile_attributes(first: dict[str, Any], second: dict[str, Any]) -> list[str]:
-    shared_attributes: list[str] = []
-    for field in USER_PROFILE_FIELDS:
-        first_value = _normalize_match_value(first.get(field))
-        second_value = _normalize_match_value(second.get(field))
-        if first_value and first_value == second_value:
-            shared_attributes.append(field)
-    return shared_attributes

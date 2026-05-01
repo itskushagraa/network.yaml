@@ -83,9 +83,7 @@ class InMemoryStorage:
 
     def create_record(self, payload: Record, index: str | None = None) -> Record:
         record = _new_record(payload)
-        if index and ("users" in index or "events" in index):
-            record.pop("data", None)
-        if index and "users" in index:
+        if index == "local-branch-users":
             self._users[record["id"]] = record
         elif index == "local-branch-events":
             self._events[record["id"]] = record
@@ -94,7 +92,7 @@ class InMemoryStorage:
         return record
 
     def list_records(self, limit: int = 25, index: str | None = None) -> list[Record]:
-        if index and "users" in index:
+        if index == "local-branch-users":
             records = self._users
         elif index == "local-branch-events":
             records = self._events
@@ -107,7 +105,7 @@ class InMemoryStorage:
         )[:limit]
 
     def search_records(self, query: str, limit: int = 25, index: str | None = None) -> list[Record]:
-        if index and "users" in index:
+        if index == "local-branch-users":
             records = self._users
         elif index == "local-branch-events":
             records = self._events
@@ -125,14 +123,14 @@ class InMemoryStorage:
         return matches[:limit]
 
     def get_record(self, record_id: str, index: str | None = None) -> Record | None:
-        if index and "users" in index:
+        if index == "local-branch-users":
             return self._users.get(record_id)
         elif index == "local-branch-events":
             return self._events.get(record_id)
         return self._records.get(record_id)
 
     def delete_record(self, record_id: str, index: str | None = None) -> bool:
-        if index and "users" in index:
+        if index == "local-branch-users":
             return self._users.pop(record_id, None) is not None
         elif index == "local-branch-events":
             return self._events.pop(record_id, None) is not None
@@ -185,8 +183,6 @@ class ElasticStorage:
 
     def create_record(self, payload: Record, index: str | None = None) -> Record:
         record = _new_record(payload)
-        if index and ("users" in index or "events" in index):
-            record.pop("data", None)
         idx = index or self._index
         self._ensure_index(idx)
         self._client.index(
@@ -260,23 +256,22 @@ class ElasticStorage:
         # Determine mappings based on index name
         if "users" in idx:
             mappings = {
-                "dynamic": False,
+                "dynamic": True,
                 "properties": {
                     "id": {"type": "keyword"},
+                    "user_type": {"type": "keyword"},
                     "name": {"type": "text"},
                     "email": {"type": "keyword"},
                     "role": {"type": "text"},
                     "company": {"type": "text"},
-                    "education": {"type": "text"},
-                    "editor": {"type": "text"},
-                    "os": {"type": "text"},
-                    "first_programming_language": {"type": "text"},
-                    "country_of_origin": {"type": "text"},
+                    "location": {"type": "text"},
+                    "skills": {"type": "text"},
+                    "bio": {"type": "text"},
+                    "linkedin_url": {"type": "keyword"},
+                    "github_url": {"type": "keyword"},
                     "events_attended": {"type": "keyword"},
                     "created_at": {"type": "date"},
                     "updated_at": {"type": "date"},
-                    "createdAt": {"type": "date"},
-                    "updatedAt": {"type": "date"},
                 },
             }
         elif "events" in idx:

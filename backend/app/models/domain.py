@@ -18,15 +18,16 @@ class Record(BaseModel):
 
 class User(BaseModel):
     id: str
+    user_type: str = "attendee"
     name: str
     email: str
     role: str
     company: str
-    education: str
-    editor: str
-    os: str
-    first_programming_language: str
-    country_of_origin: str
+    location: str
+    skills: list[str]
+    bio: str
+    linkedin_url: str | None = None
+    github_url: str | None = None
     events_attended: list[str] = Field(default_factory=list)
     created_at: str
     updated_at: str

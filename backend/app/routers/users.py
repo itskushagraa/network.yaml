@@ -3,7 +3,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query, status
 
 from app.models.requests import CreateUserRequest
-from app.models.responses import RelatedUsersResponse, UserSearchResponse
+from app.models.responses import UserResponse, UserSearchResponse
 from app.services.user_service import UserService
 from app.services.storage import get_storage
 
@@ -49,22 +49,6 @@ def search_users(
     result = service.search_users(q, limit=limit)
     return UserSearchResponse(
         query=result["query"],
-        count=result["count"],
-        users=result["users"],
-    )
-
-
-@router.get("/backend/api/users/{user_id}/related")
-@router.get("/api/users/{user_id}/related")
-def get_related_users(
-    user_id: str,
-    limit: Annotated[int, Query(ge=1, le=100)] = 30,
-    service: UserService = Depends(get_user_service),
-) -> RelatedUsersResponse:
-    """Get users with one or more shared public profile attributes."""
-    result = service.get_related_users(user_id, limit=limit)
-    return RelatedUsersResponse(
-        user_id=result["user_id"],
         count=result["count"],
         users=result["users"],
     )
