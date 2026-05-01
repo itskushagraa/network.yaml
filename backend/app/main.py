@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import health, records
+from app.routers import health, records, users, events, checkin
 from app.utilities.constants import APP_NAME, DEFAULT_ALLOWED_ORIGINS
 from app.utilities.helpers import csv_env
 from app.utilities.logging import setup_logging
@@ -23,3 +23,6 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(records.router)
+app.include_router(users.router)
+app.include_router(events.router)
+app.include_router(checkin.router)

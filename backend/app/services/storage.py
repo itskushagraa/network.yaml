@@ -41,19 +41,19 @@ class Storage(Protocol):
     def seed_records(self) -> dict[str, Any]:
         ...
 
-    def create_record(self, payload: Record) -> Record:
+    def create_record(self, payload: Record, index: str | None = None) -> Record:
         ...
 
-    def list_records(self, limit: int = 25) -> list[Record]:
+    def list_records(self, limit: int = 25, index: str | None = None) -> list[Record]:
         ...
 
-    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+    def search_records(self, query: str, limit: int = 25, index: str | None = None) -> list[Record]:
         ...
 
-    def get_record(self, record_id: str) -> Record | None:
+    def get_record(self, record_id: str, index: str | None = None) -> Record | None:
         ...
 
-    def delete_record(self, record_id: str) -> bool:
+    def delete_record(self, record_id: str, index: str | None = None) -> bool:
         ...
 
 
@@ -62,6 +62,8 @@ class InMemoryStorage:
 
     def __init__(self) -> None:
         self._records: dict[str, Record] = {}
+        self._users: dict[str, Record] = {}
+        self._events: dict[str, Record] = {}
         self.seed_records()
 
     def health(self) -> dict[str, Any]:
@@ -69,6 +71,8 @@ class InMemoryStorage:
             "backend": self.name,
             "configured": False,
             "records": len(self._records),
+            "users": len(self._users),
+            "events": len(self._events),
         }
 
     def seed_records(self) -> dict[str, Any]:
@@ -77,34 +81,59 @@ class InMemoryStorage:
             self._records[seeded["id"]] = seeded
         return {"backend": self.name, "indexed": len(SEED_RECORDS)}
 
-    def create_record(self, payload: Record) -> Record:
+    def create_record(self, payload: Record, index: str | None = None) -> Record:
         record = _new_record(payload)
-        self._records[record["id"]] = record
+        if index == "local-branch-users":
+            self._users[record["id"]] = record
+        elif index == "local-branch-events":
+            self._events[record["id"]] = record
+        else:
+            self._records[record["id"]] = record
         return record
 
-    def list_records(self, limit: int = 25) -> list[Record]:
+    def list_records(self, limit: int = 25, index: str | None = None) -> list[Record]:
+        if index == "local-branch-users":
+            records = self._users
+        elif index == "local-branch-events":
+            records = self._events
+        else:
+            records = self._records
         return sorted(
-            self._records.values(),
-            key=lambda record: record["createdAt"],
+            records.values(),
+            key=lambda record: record.get("created_at") or record.get("createdAt"),
             reverse=True,
         )[:limit]
 
-    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+    def search_records(self, query: str, limit: int = 25, index: str | None = None) -> list[Record]:
+        if index == "local-branch-users":
+            records = self._users
+        elif index == "local-branch-events":
+            records = self._events
+        else:
+            records = self._records
         terms = query.lower().split()
         if not terms:
-            return self.list_records(limit=limit)
+            return self.list_records(limit=limit, index=index)
 
         matches = [
             record
-            for record in self._records.values()
+            for record in records.values()
             if all(term in _search_blob(record) for term in terms)
         ]
         return matches[:limit]
 
-    def get_record(self, record_id: str) -> Record | None:
+    def get_record(self, record_id: str, index: str | None = None) -> Record | None:
+        if index == "local-branch-users":
+            return self._users.get(record_id)
+        elif index == "local-branch-events":
+            return self._events.get(record_id)
         return self._records.get(record_id)
 
-    def delete_record(self, record_id: str) -> bool:
+    def delete_record(self, record_id: str, index: str | None = None) -> bool:
+        if index == "local-branch-users":
+            return self._users.pop(record_id, None) is not None
+        elif index == "local-branch-events":
+            return self._events.pop(record_id, None) is not None
         return self._records.pop(record_id, None) is not None
 
 
@@ -152,31 +181,36 @@ class ElasticStorage:
         indexed, _ = bulk(self._client, actions, refresh=True)
         return {"backend": self.name, "index": self._index, "indexed": indexed}
 
-    def create_record(self, payload: Record) -> Record:
+    def create_record(self, payload: Record, index: str | None = None) -> Record:
         record = _new_record(payload)
+        idx = index or self._index
+        self._ensure_index(idx)
         self._client.index(
-            index=self._index,
+            index=idx,
             id=record["id"],
             document=record,
             refresh=True,
         )
         return record
 
-    def list_records(self, limit: int = 25) -> list[Record]:
+    def list_records(self, limit: int = 25, index: str | None = None) -> list[Record]:
+        idx = index or self._index
+        sort_field = "created_at" if index and ("users" in index or "events" in index) else "createdAt"
         response = self._client.search(
-            index=self._index,
+            index=idx,
             size=limit,
             query={"match_all": {}},
-            sort=[{"createdAt": {"order": "desc"}}],
+            sort=[{sort_field: {"order": "desc"}}],
         )
         return [_hit_to_record(hit) for hit in response["hits"]["hits"]]
 
-    def search_records(self, query: str, limit: int = 25) -> list[Record]:
+    def search_records(self, query: str, limit: int = 25, index: str | None = None) -> list[Record]:
+        idx = index or self._index
         if not query.strip():
-            return self.list_records(limit=limit)
+            return self.list_records(limit=limit, index=idx)
 
         response = self._client.search(
-            index=self._index,
+            index=idx,
             size=limit,
             query={
                 "multi_match": {
@@ -195,30 +229,69 @@ class ElasticStorage:
         )
         return [_hit_to_record(hit) for hit in response["hits"]["hits"]]
 
-    def get_record(self, record_id: str) -> Record | None:
+    def get_record(self, record_id: str, index: str | None = None) -> Record | None:
+        idx = index or self._index
         response = self._client.options(ignore_status=404).get(
-            index=self._index,
+            index=idx,
             id=record_id,
         )
         if not response.get("found"):
             return None
         return response["_source"]
 
-    def delete_record(self, record_id: str) -> bool:
+    def delete_record(self, record_id: str, index: str | None = None) -> bool:
+        idx = index or self._index
         response = self._client.options(ignore_status=404).delete(
-            index=self._index,
+            index=idx,
             id=record_id,
             refresh=True,
         )
         return response.get("result") == "deleted"
 
-    def _ensure_index(self) -> None:
-        if self._client.indices.exists(index=self._index):
+    def _ensure_index(self, index: str | None = None) -> None:
+        idx = index or self._index
+        if self._client.indices.exists(index=idx):
             return
 
-        self._client.indices.create(
-            index=self._index,
-            mappings={
+        # Determine mappings based on index name
+        if "users" in idx:
+            mappings = {
+                "dynamic": True,
+                "properties": {
+                    "id": {"type": "keyword"},
+                    "user_type": {"type": "keyword"},
+                    "name": {"type": "text"},
+                    "email": {"type": "keyword"},
+                    "role": {"type": "text"},
+                    "company": {"type": "text"},
+                    "location": {"type": "text"},
+                    "skills": {"type": "text"},
+                    "bio": {"type": "text"},
+                    "linkedin_url": {"type": "keyword"},
+                    "github_url": {"type": "keyword"},
+                    "events_attended": {"type": "keyword"},
+                    "created_at": {"type": "date"},
+                    "updated_at": {"type": "date"},
+                },
+            }
+        elif "events" in idx:
+            mappings = {
+                "dynamic": True,
+                "properties": {
+                    "id": {"type": "keyword"},
+                    "name": {"type": "text"},
+                    "description": {"type": "text"},
+                    "location": {"type": "text"},
+                    "date": {"type": "date"},
+                    "organizer_email": {"type": "keyword"},
+                    "checkin_url": {"type": "keyword"},
+                    "created_at": {"type": "date"},
+                    "updated_at": {"type": "date"},
+                },
+            }
+        else:
+            # Default mappings for records
+            mappings = {
                 "dynamic": True,
                 "properties": {
                     "createdAt": {"type": "date"},
@@ -226,7 +299,11 @@ class ElasticStorage:
                     "type": {"type": "keyword"},
                     "tags": {"type": "keyword"},
                 },
-            },
+            }
+
+        self._client.indices.create(
+            index=idx,
+            mappings=mappings,
         )
 
 
