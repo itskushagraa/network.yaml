@@ -10,7 +10,7 @@ from app.utilities.constants import (
     USER_SEARCH_FIELDS,
     SEARCH_FUZZINESS,
 )
-from app.utilities.exceptions import RecordNotFoundError
+from app.utilities.exceptions import ConflictError, RecordNotFoundError
 
 
 class UserService:
@@ -19,11 +19,18 @@ class UserService:
 
     def create_user(self, request: CreateUserRequest) -> dict[str, Any]:
         """Create a new user in Elastic."""
+        payload = request.model_dump(exclude_none=True)
+        payload["email"] = payload["email"].strip().lower()
+
+        existing_user = self.get_user_by_email(payload["email"])
+        if existing_user is not None:
+            raise ConflictError("A Local Branch profile already exists for this email.")
+
         now = datetime.now(timezone.utc).isoformat()
         user_data = {
             "id": str(uuid.uuid4()),
             "user_type": "attendee",
-            **request.model_dump(exclude_none=True),
+            **payload,
             "events_attended": [],
             "created_at": now,
             "updated_at": now,
@@ -39,14 +46,22 @@ class UserService:
 
     def get_user_by_email(self, email: str) -> dict[str, Any] | None:
         """Get user by email."""
+        normalized_email = email.strip().lower()
         # For Elastic, we need direct access to search with term query
         if hasattr(self.storage, "_client"):
             response = self.storage._client.search(
                 index=LOCAL_BRANCH_USERS_INDEX,
-                query={"term": {"email": email}},
+                query={"term": {"email": normalized_email}},
                 size=1,
             )
             hits = response["hits"]["hits"]
+            if not hits and normalized_email != email.strip():
+                response = self.storage._client.search(
+                    index=LOCAL_BRANCH_USERS_INDEX,
+                    query={"term": {"email": email.strip()}},
+                    size=1,
+                )
+                hits = response["hits"]["hits"]
             if not hits:
                 return None
             return hits[0]["_source"]
@@ -54,7 +69,7 @@ class UserService:
             # For InMemoryStorage, search through _users dict
             if hasattr(self.storage, "_users"):
                 for user in self.storage._users.values():
-                    if user.get("email") == email:
+                    if str(user.get("email", "")).strip().lower() == normalized_email:
                         return user
             return None
 

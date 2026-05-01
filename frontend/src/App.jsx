@@ -281,6 +281,10 @@ function SignupPage() {
 
       navigate(`/profile/${user.id ?? encodeURIComponent(form.email)}`);
     } catch (error) {
+      if (error.status === 409) {
+        setStatus("That email already has a Local Branch profile. Use the event check-in flow with that email instead of signing up again.");
+        return;
+      }
       setStatus(error.message);
     }
   }
@@ -338,6 +342,7 @@ function SignupPage() {
 function ProfilePage() {
   const { userId } = useParams();
   const [user, setUser] = useState(null);
+  const [eventsById, setEventsById] = useState({});
   const [status, setStatus] = useState("Loading profile...");
 
   useEffect(() => {
@@ -345,9 +350,13 @@ function ProfilePage() {
 
     async function loadProfile() {
       try {
-        const data = await api.getUser(userId);
+        const [data, events] = await Promise.all([
+          api.getUser(userId),
+          api.listEvents().catch(() => []),
+        ]);
         if (!ignore) {
           setUser(data);
+          setEventsById(Object.fromEntries(events.map((event) => [event.id, event])));
           setStatus("");
         }
       } catch (error) {
@@ -362,6 +371,13 @@ function ProfilePage() {
       ignore = true;
     };
   }, [userId]);
+
+  const attendedEvents = (user?.events_attended ?? []).map((eventId) => ({
+    id: eventId,
+    name: eventsById[eventId]?.name ?? eventId,
+    location: eventsById[eventId]?.location,
+    date: eventsById[eventId]?.date,
+  }));
 
   return (
     <main className="profile-page page-enter">
@@ -395,7 +411,18 @@ function ProfilePage() {
           </article>
           <article>
             <h2>Events attended</h2>
-            <p>{(user.events_attended ?? []).join(", ") || "No check-ins yet."}</p>
+            {attendedEvents.length ? (
+              <div className="event-list">
+                {attendedEvents.map((event) => (
+                  <div key={event.id} className="event-pill">
+                    <strong>{event.name}</strong>
+                    <span>{[event.location, formatDate(event.date)].filter(Boolean).join(" • ")}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>No check-ins yet.</p>
+            )}
           </article>
           <article>
             <h2>Links</h2>
@@ -719,7 +746,10 @@ const api = {
     try {
       const data = await request(`/api/users/search?q=${encodeURIComponent(query)}&limit=${limit}`);
       return normalizeUsers(data.users ?? data.results ?? []);
-    } catch {
+    } catch (error) {
+      if (error.status !== 404) {
+        throw error;
+      }
       const fallback = await request(`/api/search?q=${encodeURIComponent(query)}&limit=${limit}`);
       return normalizeUsers(fallback.users ?? fallback.records ?? []);
     }
@@ -727,21 +757,30 @@ const api = {
   async createUser(payload) {
     try {
       return await request("/api/users", jsonOptions(payload));
-    } catch {
+    } catch (error) {
+      if (error.status !== 404) {
+        throw error;
+      }
       return request("/api/records", jsonOptions({ type: "user", ...payload }));
     }
   },
   async getUser(userId) {
     try {
       return await request(`/api/users/${encodeURIComponent(userId)}`);
-    } catch {
+    } catch (error) {
+      if (error.status !== 404) {
+        throw error;
+      }
       return request(`/api/records/${encodeURIComponent(userId)}`);
     }
   },
   async createEvent(payload) {
     try {
       return await request("/api/events", jsonOptions(payload));
-    } catch {
+    } catch (error) {
+      if (error.status !== 404) {
+        throw error;
+      }
       const record = await request("/api/records", jsonOptions({ type: "event", ...payload }));
       return {
         ...record,
@@ -749,6 +788,10 @@ const api = {
         checkin_url: `/checkin/${record.id}`,
       };
     }
+  },
+  async listEvents(limit = 100) {
+    const data = await request(`/api/events?limit=${limit}`);
+    return data.events ?? [];
   },
   async verifyEmail(email, eventId) {
     return request("/api/checkin/verify-email", jsonOptions({ email, event_id: eventId }));
@@ -761,16 +804,34 @@ const api = {
 
 async function request(path, options = {}) {
   const response = await fetch(`${apiBaseUrl}${path}`, options);
+  const text = await response.text();
+  let data = null;
+
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = text;
+    }
+  }
 
   if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status}`);
+    const detail = typeof data?.detail === "string"
+      ? data.detail
+      : typeof data === "string"
+        ? data
+        : `${path} failed with ${response.status}`;
+    const error = new Error(detail);
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
 
   if (response.status === 204) {
     return null;
   }
 
-  return response.json();
+  return data;
 }
 
 function jsonOptions(payload) {
@@ -807,6 +868,24 @@ function splitSkills(value) {
 function sharedSkills(first, second) {
   const a = new Set((first.skills ?? []).map((skill) => skill.toLowerCase()));
   return (second.skills ?? []).filter((skill) => a.has(skill.toLowerCase()));
+}
+
+function formatDate(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
 }
 
 function initials(value) {
