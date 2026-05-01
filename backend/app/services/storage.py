@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any, Protocol
 
 
@@ -102,7 +102,7 @@ def get_storage() -> Storage:
 
 
 def _new_item(payload: dict[str, Any]) -> dict[str, Any]:
-    now = datetime.now(UTC).isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     return {
         "id": str(uuid.uuid4()),
         "data": payload,
