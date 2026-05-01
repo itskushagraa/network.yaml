@@ -17,13 +17,13 @@ import "./styles.css";
 const apiBaseUrl = "/backend";
 
 const profileAttributes = [
-  { key: "role", label: "Role" },
-  { key: "company", label: "Company" },
+  { key: "role", label: "Role / job title" },
+  { key: "company", label: "Company / team" },
   { key: "education", label: "Education" },
-  { key: "editor", label: "Editor" },
-  { key: "os", label: "OS" },
-  { key: "first_programming_language", label: "First language" },
-  { key: "country_of_origin", label: "Origin" },
+  { key: "editor", label: "Code editor" },
+  { key: "os", label: "Operating system" },
+  { key: "first_programming_language", label: "First programming language" },
+  { key: "country_of_origin", label: "Country of origin" },
 ];
 
 function App() {
@@ -159,7 +159,7 @@ function SearchPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
-  const [status, setStatus] = useState("Search by role, company, education, editor, OS, first language, or origin.");
+  const [status, setStatus] = useState("Search by role, company, education, code editor, operating system, first language, or country of origin.");
 
   async function runSearch(event) {
     event.preventDefault();
@@ -191,7 +191,7 @@ function SearchPage() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Try: VS Code, Python, UBC, Canada, founder"
+            placeholder="Try: people who use Neovim, learned Python, studied at UBC..."
           />
           <button type="submit">Search</button>
         </form>
@@ -277,15 +277,15 @@ function SignupModal({ initialEmail = "", onClose, onCreated }) {
       <p className="eyebrow">Join Local Branch</p>
       <h1>Create your attribute node.</h1>
       <form onSubmit={submit}>
-        <Field label="Name" name="name" onChange={updateField} required value={form.name} />
-        <Field label="Email" name="email" onChange={updateField} required type="email" value={form.email} />
-        <Field label="Role / Job Title" name="role" onChange={updateField} required value={form.role} />
-        <Field label="Company" name="company" onChange={updateField} required value={form.company} />
-        <Field label="Education" name="education" onChange={updateField} required value={form.education} />
-        <Field label="Editor" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ" required value={form.editor} />
-        <Field label="OS" name="os" onChange={updateField} placeholder="macOS, Linux, Windows" required value={form.os} />
-        <Field label="First programming language" name="first_programming_language" onChange={updateField} required value={form.first_programming_language} />
-        <Field label="Country of origin" name="country_of_origin" onChange={updateField} required value={form.country_of_origin} />
+        <Field label="What should people call you?" name="name" onChange={updateField} placeholder="Ada Lovelace" required value={form.name} />
+        <Field label="What email should we use for check-in?" name="email" onChange={updateField} placeholder="ada@example.com" required type="email" value={form.email} />
+        <Field label="What role or job title describes you?" name="role" onChange={updateField} placeholder="Frontend engineer, student, founder..." required value={form.role} />
+        <Field label="Where do you work or build?" name="company" onChange={updateField} placeholder="Company, school, startup, or independent" required value={form.company} />
+        <Field label="Where did you study or learn?" name="education" onChange={updateField} placeholder="UBC, SFU, bootcamp, self-taught..." required value={form.education} />
+        <Field label="What code editor do you use?" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ..." required value={form.editor} />
+        <Field label="What operating system do you use?" name="os" onChange={updateField} placeholder="macOS, Linux, Windows..." required value={form.os} />
+        <Field label="What was the first programming language you learned?" name="first_programming_language" onChange={updateField} placeholder="Python, JavaScript, Java..." required value={form.first_programming_language} />
+        <Field label="What country are you originally from?" name="country_of_origin" onChange={updateField} placeholder="Canada, India, Brazil..." required value={form.country_of_origin} />
         <button className="primary-cta" type="submit">
           Create profile
         </button>
@@ -457,7 +457,7 @@ function CheckinPage() {
         <h1>Join this branch.</h1>
         <p className="lede small">Event ID: <code>{eventId}</code></p>
         <form onSubmit={verify}>
-          <Field label="Email" name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+          <Field label="What email are you checking in with?" name="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email} />
           <button className="primary-cta" type="submit">
             Continue
           </button>
@@ -517,12 +517,12 @@ function NewEventPage() {
         <p className="eyebrow">Create event</p>
         <h1>Make the next branch point.</h1>
         <form onSubmit={submit}>
-          <Field label="Event name" name="name" onChange={updateField} required value={form.name} />
-          <Field label="Location" name="location" onChange={updateField} required value={form.location} />
-          <Field label="Date" name="date" onChange={updateField} type="datetime-local" value={form.date} />
-          <Field label="Organizer email" name="organizer_email" onChange={updateField} required type="email" value={form.organizer_email} />
+          <Field label="What is this event called?" name="name" onChange={updateField} placeholder="Cloud Summit Afterparty" required value={form.name} />
+          <Field label="Where is it happening?" name="location" onChange={updateField} required value={form.location} />
+          <Field label="When does it start?" name="date" onChange={updateField} type="datetime-local" value={form.date} />
+          <Field label="What organizer email owns this event?" name="organizer_email" onChange={updateField} placeholder="organizer@example.com" required type="email" value={form.organizer_email} />
           <label className="field field-full">
-            <span>Description</span>
+            <span>What should attendees know before they scan?</span>
             <textarea name="description" onChange={updateField} value={form.description} />
           </label>
           <button className="primary-cta" type="submit">

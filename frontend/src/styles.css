@@ -111,6 +111,7 @@ button {
   width: min(1240px, calc(100% - 32px));
   margin: 0 auto;
   padding: 18px 0;
+  animation: chrome-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
   backdrop-filter: blur(18px);
 }
 
@@ -165,6 +166,35 @@ button {
   position: relative;
   z-index: 2;
   animation: page-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.entry-card,
+.network-command,
+.search-command,
+.form-card,
+.profile-hero,
+.profile-grid article,
+.profile-graph-copy,
+.profile-graph-stage,
+.signal-strip article,
+.qr-card,
+.graph-stage {
+  animation: reveal-up 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.graph-stage,
+.qr-card {
+  animation-delay: 90ms;
+}
+
+.profile-grid article:nth-child(2),
+.signal-strip article:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.signal-strip article:nth-child(3) {
+  animation-delay: 190ms;
 }
 
 .landing-page,
@@ -590,7 +620,44 @@ code {
   background: var(--panel);
   box-shadow: var(--shadow);
   backdrop-filter: blur(22px);
+  animation: card-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
   transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.user-card:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.user-card:nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.user-card:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.user-card:nth-child(4) {
+  animation-delay: 160ms;
+}
+
+.user-card:nth-child(5) {
+  animation-delay: 200ms;
+}
+
+.user-card:nth-child(6) {
+  animation-delay: 240ms;
+}
+
+.user-card:nth-child(7) {
+  animation-delay: 280ms;
+}
+
+.user-card:nth-child(8) {
+  animation-delay: 320ms;
+}
+
+.user-card:nth-child(n + 9) {
+  animation-delay: 360ms;
 }
 
 .user-card:hover {
@@ -628,6 +695,7 @@ code {
 
 .graph-links line {
   stroke: rgba(248, 242, 232, 0.22);
+  animation: graph-line-in 900ms ease both;
 }
 
 .graph-node {
@@ -638,6 +706,7 @@ code {
   fill: rgba(132, 167, 255, 0.9);
   stroke: rgba(248, 242, 232, 0.32);
   stroke-width: 1.5;
+  animation: graph-node-in 820ms cubic-bezier(0.16, 1, 0.3, 1) both;
   transition: fill 180ms ease;
 }
 
@@ -748,6 +817,7 @@ code {
   border: 1px solid rgba(79, 224, 194, 0.18);
   border-radius: 18px;
   background: rgba(79, 224, 194, 0.08);
+  animation: card-in 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .event-pill strong {
@@ -778,6 +848,31 @@ code {
   border: 1px solid rgba(248, 242, 232, 0.12);
   border-radius: 18px;
   background: rgba(248, 242, 232, 0.06);
+  animation: field-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.attribute-pill:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.attribute-pill:nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.attribute-pill:nth-child(4) {
+  animation-delay: 125ms;
+}
+
+.attribute-pill:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.attribute-pill:nth-child(6) {
+  animation-delay: 195ms;
+}
+
+.attribute-pill:nth-child(7) {
+  animation-delay: 230ms;
 }
 
 .attribute-pill span {
@@ -883,6 +978,7 @@ code {
 .field span {
   color: var(--muted);
   font-weight: 800;
+  line-height: 1.28;
 }
 
 .field input,
@@ -921,6 +1017,56 @@ code {
   padding: 0 16px;
   color: var(--muted);
   background: rgba(248, 242, 232, 0.06);
+}
+
+.form-card form .field,
+.form-card form .primary-cta,
+.form-card form .form-status,
+.secondary-cta.wide,
+.command-meta {
+  animation: field-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.form-card form .field:nth-child(1) {
+  animation-delay: 70ms;
+}
+
+.form-card form .field:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.form-card form .field:nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.form-card form .field:nth-child(4) {
+  animation-delay: 190ms;
+}
+
+.form-card form .field:nth-child(5) {
+  animation-delay: 230ms;
+}
+
+.form-card form .field:nth-child(6) {
+  animation-delay: 270ms;
+}
+
+.form-card form .field:nth-child(7) {
+  animation-delay: 310ms;
+}
+
+.form-card form .field:nth-child(8) {
+  animation-delay: 350ms;
+}
+
+.form-card form .field:nth-child(9) {
+  animation-delay: 390ms;
+}
+
+.form-card form .primary-cta,
+.form-card form .form-status,
+.secondary-cta.wide {
+  animation-delay: 430ms;
 }
 
 .profile-hero {
@@ -985,6 +1131,80 @@ code {
   to {
     transform: translateY(0);
     opacity: 1;
+  }
+}
+
+@keyframes chrome-in {
+  from {
+    transform: translateY(-12px);
+    opacity: 0;
+    filter: blur(12px);
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes reveal-up {
+  from {
+    transform: translateY(28px) scale(0.985);
+    opacity: 0;
+    filter: blur(16px);
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes card-in {
+  from {
+    transform: translateY(18px) scale(0.97);
+    opacity: 0;
+    filter: blur(10px);
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes field-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+    filter: blur(8px);
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes graph-line-in {
+  from {
+    opacity: 0;
+    stroke-dasharray: 2 14;
+  }
+  to {
+    opacity: 1;
+    stroke-dasharray: 1 0;
+  }
+}
+
+@keyframes graph-node-in {
+  from {
+    opacity: 0;
+    stroke-width: 8;
+  }
+  to {
+    opacity: 1;
+    stroke-width: 1.5;
   }
 }
 
@@ -1095,5 +1315,16 @@ code {
 
   .attribute-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 1ms !important;
   }
 }
