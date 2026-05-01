@@ -25,16 +25,6 @@ def create_user(
     return service.create_user(request)
 
 
-@router.get("/backend/api/users/{user_id}")
-@router.get("/api/users/{user_id}")
-def get_user(
-    user_id: str,
-    service: UserService = Depends(get_user_service),
-) -> dict[str, Any]:
-    """Get user by ID."""
-    return service.get_user(user_id)
-
-
 @router.get("/backend/api/users/by-email")
 @router.get("/api/users/by-email")
 def get_user_by_email(
@@ -62,3 +52,13 @@ def search_users(
         count=result["count"],
         users=result["users"],
     )
+
+
+@router.get("/backend/api/users/{user_id}")
+@router.get("/api/users/{user_id}")
+def get_user(
+    user_id: str,
+    service: UserService = Depends(get_user_service),
+) -> dict[str, Any]:
+    """Get user by ID."""
+    return service.get_user(user_id)

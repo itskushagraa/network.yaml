@@ -10,14 +10,16 @@ class CreateRecordRequest(BaseModel):
     tags: list[str] = Field(default_factory=list)
     data: dict[str, Any] = Field(default_factory=dict)
 
+
 class CreateUserRequest(BaseModel):
+    user_type: str = "attendee"
     name: str
     email: str
     role: str
-    company: str
+    company: str = ""
     location: str
     skills: list[str]
-    bio: str
+    bio: str = ""
     linkedin_url: str | None = None
     github_url: str | None = None
 

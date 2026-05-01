@@ -754,7 +754,8 @@ const api = {
     return request("/api/checkin/verify-email", jsonOptions({ email, event_id: eventId }));
   },
   async confirmCheckin(email, eventId) {
-    return request("/api/checkin/confirm", jsonOptions({ email, event_id: eventId }));
+    const data = await request("/api/checkin/confirm", jsonOptions({ email, event_id: eventId }));
+    return data.user ?? data;
   },
 };
 
