@@ -399,8 +399,13 @@ function CheckinPage() {
       try {
         const result = await api.verifyEmail(initialEmail, eventId);
         if (!ignore) {
+          if (!result.exists) {
+            navigate(`/signup?event_id=${eventId}&email=${encodeURIComponent(initialEmail)}`);
+            return;
+          }
+
           setVerification(result);
-          setStatus(result.exists ? "Profile found. Confirm check-in." : "No profile found. Create one first.");
+          setStatus("Profile found. Confirm check-in.");
         }
       } catch (error) {
         if (!ignore) {
@@ -413,7 +418,7 @@ function CheckinPage() {
     return () => {
       ignore = true;
     };
-  }, [eventId, initialEmail]);
+  }, [eventId, initialEmail, navigate]);
 
   async function verify(event) {
     event.preventDefault();
@@ -421,8 +426,13 @@ function CheckinPage() {
 
     try {
       const result = await api.verifyEmail(email, eventId);
+      if (!result.exists) {
+        navigate(`/signup?event_id=${eventId}&email=${encodeURIComponent(email)}`);
+        return;
+      }
+
       setVerification(result);
-      setStatus(result.exists ? "Profile found. Confirm check-in." : "No profile found. Create one first.");
+      setStatus("Profile found. Confirm check-in.");
     } catch (error) {
       setStatus(error.message);
     }
@@ -457,11 +467,6 @@ function CheckinPage() {
           <button className="secondary-cta wide" type="button" onClick={confirm}>
             Confirm check-in
           </button>
-        )}
-        {verification && !verification.exists && (
-          <Link className="secondary-cta wide" to={`/signup?event_id=${eventId}&email=${encodeURIComponent(email)}`}>
-            Create profile for this event
-          </Link>
         )}
       </section>
     </main>
