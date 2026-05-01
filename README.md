@@ -7,25 +7,34 @@ This repository is a deployable baseline for a hackathon project before the actu
 ```text
 .
 ├── assets/       # Shared static assets, design exports, mock data, screenshots
-├── backend/      # FastAPI service, packaged as a Docker container for Cloud Run
-└── frontend/     # React app, deployed to Vercel
+├── backend/      # FastAPI service, deployed to Vercel as a backend service
+├── frontend/     # React app, deployed to Vercel as the web service
+└── vercel.json   # Vercel Services routing for frontend + backend
 ```
 
 ## How The Deployment Fits Together
 
-The frontend and backend deploy separately.
+This template uses Vercel Services so the frontend and backend deploy together from one repository.
 
-Vercel hosts the React app as static files. During deployment, Vercel builds `frontend/` with Vite and serves the compiled files from its edge/static hosting layer.
+Vercel builds each service independently:
 
-Google Cloud Run hosts the backend as a container. The `backend/Dockerfile` builds a small Python image, installs FastAPI dependencies, and starts Uvicorn. Cloud Run injects a `PORT` environment variable, routes HTTPS traffic to the container, and scales instances up or down depending on traffic.
+- `frontend/` is a Vite React app mounted at `/`.
+- `backend/` is a FastAPI app mounted at `/backend`.
 
-The connection between them is just HTTP:
+At request time, Vercel routes traffic by path:
 
 ```text
-Browser -> Vercel React app -> Cloud Run FastAPI URL
+https://your-app.vercel.app/                 -> React frontend
+https://your-app.vercel.app/backend/health   -> FastAPI backend
 ```
 
-The frontend reads `VITE_API_BASE_URL` at build time. For local development this can be `http://localhost:8000`. In Vercel, set it to the Cloud Run service URL, for example `https://your-api-abc123-uc.a.run.app`.
+The frontend calls the backend with a relative URL:
+
+```text
+/backend/api/message
+```
+
+That avoids managing a separate API domain during the hackathon.
 
 ## Local Development
 
@@ -44,42 +53,37 @@ Frontend:
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
 Open `http://localhost:5173`.
 
-## Backend Deployment: Cloud Run
+For local development, the frontend dev server proxies `/backend/*` to `http://localhost:8000`.
 
-From the repository root:
-
-```bash
-gcloud run deploy hackathon-api \
-  --source backend \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --set-env-vars ALLOWED_ORIGINS=https://your-vercel-app.vercel.app
-```
-
-Cloud Run will build the Docker image and deploy the service. After deployment, copy the service URL.
-
-## Frontend Deployment: Vercel
+## Vercel Deployment
 
 In Vercel:
 
 1. Import the Git repository.
-2. Set the project root directory to `frontend`.
-3. Set `VITE_API_BASE_URL` to your Cloud Run service URL.
-4. Deploy.
+2. Choose the `Services` application preset.
+3. Keep the root directory as the repository root.
+4. Vercel should detect `frontend` and `backend` from `vercel.json`.
+5. Deploy.
 
-If you change the Cloud Run URL later, update the Vercel environment variable and redeploy the frontend.
+## Optional Docker Path
+
+The backend still includes a `Dockerfile` in case the project later needs Cloud Run or another container platform. It is not needed for the default Vercel Services deployment.
 
 ## Useful Endpoints
 
 Backend:
 
+- `GET /backend/` returns service metadata on Vercel.
+- `GET /backend/health` returns backend health on Vercel.
+- `GET /backend/api/message` returns a sample payload for the frontend on Vercel.
+
+Local backend without the Vercel route prefix:
+
 - `GET /` returns service metadata.
 - `GET /health` returns backend health.
 - `GET /api/message` returns a sample payload for the frontend.
-

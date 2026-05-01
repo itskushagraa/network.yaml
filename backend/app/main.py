@@ -25,6 +25,7 @@ app.add_middleware(
 )
 
 
+@app.get("/backend/")
 @app.get("/")
 def root() -> dict[str, str]:
     return {
@@ -34,6 +35,7 @@ def root() -> dict[str, str]:
     }
 
 
+@app.get("/backend/health")
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
@@ -43,10 +45,10 @@ def health() -> dict[str, Any]:
     }
 
 
+@app.get("/backend/api/message")
 @app.get("/api/message")
 def message() -> dict[str, str]:
     return {
         "title": "Backend connected",
         "message": "FastAPI is responding from the sample backend.",
     }
-

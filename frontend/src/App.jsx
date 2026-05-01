@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./styles.css";
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+const apiBaseUrl = "/backend";
 
 function App() {
   const [status, setStatus] = useState({ state: "loading", data: null, error: null });
@@ -39,8 +39,8 @@ function App() {
         <p className="eyebrow">React + FastAPI template</p>
         <h1>Hackathon starter architecture</h1>
         <p className="lede">
-          A clean baseline where Vercel serves the frontend and Cloud Run serves
-          the Dockerized API.
+          A clean baseline where Vercel serves the React frontend and FastAPI
+          backend from one project.
         </p>
 
         <div className="status-panel">
@@ -56,8 +56,8 @@ function App() {
           )}
           {status.state === "error" && (
             <p>
-              Could not reach the backend. Check <code>VITE_API_BASE_URL</code>{" "}
-              and CORS settings. Error: {status.error}
+              Could not reach the backend. Check that the FastAPI service is
+              mounted at <code>/backend</code>. Error: {status.error}
             </p>
           )}
         </div>
@@ -66,12 +66,12 @@ function App() {
           <article>
             <span>01</span>
             <h2>Frontend</h2>
-            <p>React app built by Vite and deployed from the frontend folder to Vercel.</p>
+            <p>React app built by Vite and mounted at the root path on Vercel.</p>
           </article>
           <article>
             <span>02</span>
             <h2>Backend</h2>
-            <p>FastAPI app packaged with Docker and deployed as a Cloud Run service.</p>
+            <p>FastAPI app deployed as a Vercel backend service at /backend.</p>
           </article>
           <article>
             <span>03</span>
@@ -85,4 +85,3 @@ function App() {
 }
 
 export default App;
-
