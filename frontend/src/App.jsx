@@ -71,58 +71,19 @@ function Shell({ children }) {
 }
 
 function LandingPage() {
-  const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState("");
-  const [showSignup, setShowSignup] = useState(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    setStatus("Checking your profile...");
-
-    try {
-      const user = await api.getUserByEmail(email);
-      if (user) {
-        storeCurrentUser(user);
-        navigate("/network");
-        return;
-      }
-
-      setShowSignup(true);
-      setStatus("No profile found. Create one to enter.");
-    } catch (error) {
-      setStatus(error.message);
-    }
+  if (getStoredUserId()) {
+    return <Navigate to="/network" replace />;
   }
 
   return (
     <main className="entry-page page-enter">
       <section className="entry-card">
         <p className="eyebrow">Local Branch</p>
-        <h1>Enter your email.</h1>
-        <form className="entry-form" onSubmit={submit}>
-          <input
-            autoFocus
-            placeholder="you@example.com"
-            required
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <button type="submit">Continue</button>
-        </form>
-        {status && <p className="form-status">{status}</p>}
+        <h1>Scan the event QR to enter.</h1>
+        <p className="lede">
+          Local Branch starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.
+        </p>
       </section>
-      {showSignup && (
-        <SignupModal
-          initialEmail={email}
-          onClose={() => setShowSignup(false)}
-          onCreated={(user) => {
-            storeCurrentUser(user);
-            navigate("/network");
-          }}
-        />
-      )}
     </main>
   );
 }
@@ -254,9 +215,17 @@ function SignupPage() {
     <main className="form-page page-enter">
       <SignupModal
         initialEmail={params.get("email") ?? ""}
-        eventId={params.get("event_id")}
-        onClose={() => navigate("/")}
+        onClose={() => {
+          const eventId = params.get("event_id");
+          navigate(eventId ? `/checkin/${eventId}` : "/");
+        }}
         onCreated={(user) => {
+          const eventId = params.get("event_id");
+          if (eventId) {
+            navigate(`/checkin/${eventId}?email=${encodeURIComponent(user.email ?? "")}`);
+            return;
+          }
+
           storeCurrentUser(user);
           navigate("/network");
         }}
@@ -265,7 +234,7 @@ function SignupPage() {
   );
 }
 
-function SignupModal({ initialEmail = "", eventId = null, onClose, onCreated }) {
+function SignupModal({ initialEmail = "", onClose, onCreated }) {
   const [status, setStatus] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -289,12 +258,7 @@ function SignupModal({ initialEmail = "", eventId = null, onClose, onCreated }) 
     setStatus("Creating profile...");
 
     try {
-      let user = await api.createUser(form);
-
-      if (eventId) {
-        user = await api.confirmCheckin(form.email, eventId);
-      }
-
+      const user = await api.createUser(form);
       onCreated(user);
     } catch (error) {
       if (error.status === 409) {
@@ -416,10 +380,40 @@ function ProfilePage() {
 
 function CheckinPage() {
   const { eventId } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const initialEmail = params.get("email") ?? "";
+  const [email, setEmail] = useState(initialEmail);
   const [verification, setVerification] = useState(null);
   const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    if (!initialEmail) {
+      return;
+    }
+
+    let ignore = false;
+
+    async function loadVerification() {
+      setStatus("Checking directory...");
+      try {
+        const result = await api.verifyEmail(initialEmail, eventId);
+        if (!ignore) {
+          setVerification(result);
+          setStatus(result.exists ? "Profile found. Confirm check-in." : "No profile found. Create one first.");
+        }
+      } catch (error) {
+        if (!ignore) {
+          setStatus(error.message);
+        }
+      }
+    }
+
+    loadVerification();
+    return () => {
+      ignore = true;
+    };
+  }, [eventId, initialEmail]);
 
   async function verify(event) {
     event.preventDefault();
