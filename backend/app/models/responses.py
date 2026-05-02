@@ -85,3 +85,9 @@ class CheckinVerifyResponse(BaseModel):
 class CheckinConfirmResponse(BaseModel):
     user: UserResponse
     event: EventResponse
+
+
+class CompareUsersResponse(BaseModel):
+    user_a_email: str
+    user_b_email: str
+    summary: str
