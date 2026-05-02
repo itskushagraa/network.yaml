@@ -1,5 +1,6 @@
 import * as d3 from "d3";
 import QRCode from "qrcode";
+import * as THREE from "three";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -38,6 +39,7 @@ function App() {
           <Route path="/profile/:userId" element={<ProfilePage />} />
           <Route path="/checkin/:eventId" element={<CheckinPage />} />
           <Route path="/events/new" element={<NewEventPage />} />
+          <Route path="/compare" element={<ComparePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Shell>
@@ -48,7 +50,7 @@ function App() {
 function Shell({ children }) {
   const location = useLocation();
   const hasSession = Boolean(getStoredUserId());
-  const showNav = ["/network", "/search"].includes(location.pathname)
+  const showNav = ["/network", "/search", "/compare"].includes(location.pathname)
     || location.pathname.startsWith("/profile/");
 
   return (
@@ -63,6 +65,7 @@ function Shell({ children }) {
         {showNav && (
           <nav>
             <Link to="/search">Search</Link>
+            <Link to="/compare">Compare</Link>
             <Link to={hasSession ? "/network" : "/"}>Your Network</Link>
           </nav>
         )}
@@ -473,10 +476,207 @@ function CheckinPage() {
   );
 }
 
+function ThreeForceGraph3D({ users }) {
+  const mountRef = useRef(null);
+
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return;
+
+    const width = el.clientWidth || window.innerWidth;
+    const height = el.clientHeight || window.innerHeight;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 2000);
+    camera.position.set(0, 0, 300);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setClearColor(0x000000, 0);
+    el.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const key = new THREE.DirectionalLight(0x84ffb8, 1.1);
+    key.position.set(1, 2, 2);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x4480ff, 0.35);
+    fill.position.set(-1, -1, -1);
+    scene.add(fill);
+
+    const nodeData = users.map((u) => ({
+      user: u,
+      x: (Math.random() - 0.5) * 180,
+      y: (Math.random() - 0.5) * 180,
+      z: (Math.random() - 0.5) * 180,
+      vx: 0, vy: 0, vz: 0,
+    }));
+
+    const edgeData = [];
+    for (let i = 0; i < users.length; i++) {
+      for (let j = i + 1; j < users.length; j++) {
+        const shared = sharedProfileAttributes(users[i], users[j]);
+        if (shared.length > 0) {
+          edgeData.push({ i, j, weight: shared.length });
+        }
+      }
+    }
+
+    const sphereGeo = new THREE.SphereGeometry(4.5, 20, 20);
+    const nodeMeshes = nodeData.map((nd) => {
+      const mat = new THREE.MeshPhongMaterial({
+        color: 0x2e6b45,
+        emissive: 0x0d2e1a,
+        emissiveIntensity: 0.4,
+        shininess: 100,
+      });
+      const mesh = new THREE.Mesh(sphereGeo, mat);
+      mesh.position.set(nd.x, nd.y, nd.z);
+      scene.add(mesh);
+      return mesh;
+    });
+
+    const edgeObjects = edgeData.map((edge) => {
+      const opacity = Math.min(0.12 + edge.weight * 0.18, 0.85);
+      const mat = new THREE.LineBasicMaterial({ color: 0x4fe0c2, transparent: true, opacity });
+      const positions = new Float32Array(6);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+      return { line, positions: geo.attributes.position };
+    });
+
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let theta = 0.4;
+    let phi = 1.2;
+    let orbitRadius = 300;
+
+    const onPointerDown = (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; };
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      theta -= (e.clientX - prevMouse.x) * 0.007;
+      phi = Math.max(0.08, Math.min(Math.PI - 0.08, phi - (e.clientY - prevMouse.y) * 0.007));
+      prevMouse = { x: e.clientX, y: e.clientY };
+    };
+    const onPointerUp = () => { isDragging = false; };
+    const onWheel = (e) => { orbitRadius = Math.max(80, Math.min(700, orbitRadius + e.deltaY * 0.35)); };
+
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
+
+    const REPULSION = 2800;
+    const ATTRACTION = 0.03;
+    const CENTERING = 0.006;
+    const DAMPING = 0.87;
+    const MAX_TICKS = 320;
+    let tick = 0;
+
+    function simulateTick() {
+      if (tick >= MAX_TICKS || nodeData.length < 2) return;
+      tick++;
+      const alpha = 1 - tick / MAX_TICKS;
+      for (let i = 0; i < nodeData.length; i++) {
+        for (let j = i + 1; j < nodeData.length; j++) {
+          const dx = nodeData[j].x - nodeData[i].x;
+          const dy = nodeData[j].y - nodeData[i].y;
+          const dz = nodeData[j].z - nodeData[i].z;
+          const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 0.01;
+          const force = (REPULSION * alpha) / (dist * dist);
+          const fx = (dx / dist) * force;
+          const fy = (dy / dist) * force;
+          const fz = (dz / dist) * force;
+          nodeData[i].vx -= fx; nodeData[i].vy -= fy; nodeData[i].vz -= fz;
+          nodeData[j].vx += fx; nodeData[j].vy += fy; nodeData[j].vz += fz;
+        }
+      }
+      for (const edge of edgeData) {
+        const a = nodeData[edge.i];
+        const b = nodeData[edge.j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dz = b.z - a.z;
+        const str = ATTRACTION * edge.weight * alpha;
+        a.vx += dx * str; a.vy += dy * str; a.vz += dz * str;
+        b.vx -= dx * str; b.vy -= dy * str; b.vz -= dz * str;
+      }
+      for (const nd of nodeData) {
+        nd.vx = (nd.vx - nd.x * CENTERING) * DAMPING;
+        nd.vy = (nd.vy - nd.y * CENTERING) * DAMPING;
+        nd.vz = (nd.vz - nd.z * CENTERING) * DAMPING;
+        nd.x += nd.vx; nd.y += nd.vy; nd.z += nd.vz;
+      }
+    }
+
+    let animId;
+    function animate() {
+      animId = requestAnimationFrame(animate);
+      simulateTick();
+      for (let i = 0; i < nodeData.length; i++) {
+        nodeMeshes[i].position.set(nodeData[i].x, nodeData[i].y, nodeData[i].z);
+      }
+      for (let e = 0; e < edgeData.length; e++) {
+        const edge = edgeData[e];
+        const pos = edgeObjects[e].positions;
+        pos.setXYZ(0, nodeData[edge.i].x, nodeData[edge.i].y, nodeData[edge.i].z);
+        pos.setXYZ(1, nodeData[edge.j].x, nodeData[edge.j].y, nodeData[edge.j].z);
+        pos.needsUpdate = true;
+      }
+      camera.position.set(
+        orbitRadius * Math.sin(phi) * Math.sin(theta),
+        orbitRadius * Math.cos(phi),
+        orbitRadius * Math.sin(phi) * Math.cos(theta),
+      );
+      camera.lookAt(0, 0, 0);
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    const onResize = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      cancelAnimationFrame(animId);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      window.removeEventListener("resize", onResize);
+      sphereGeo.dispose();
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      renderer.dispose();
+      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
+    };
+  }, [users]);
+
+  return (
+    <div className="three-graph-wrapper">
+      <div ref={mountRef} className="three-graph-container" />
+      {users.length === 0 && <p className="three-graph-loading">Loading community graph…</p>}
+    </div>
+  );
+}
+
 function NewEventPage() {
   const [status, setStatus] = useState("");
   const [event, setEvent] = useState(null);
   const [qrCode, setQrCode] = useState("");
+  const [users, setUsers] = useState([]);
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -484,6 +684,11 @@ function NewEventPage() {
     date: "",
     organizer_email: "",
   });
+
+  useEffect(() => {
+    if (!qrCode) return;
+    api.searchUsers("", 200).then(setUsers).catch(() => {});
+  }, [qrCode]);
 
   function updateField(nextEvent) {
     const { name, value } = nextEvent.target;
@@ -505,10 +710,26 @@ function NewEventPage() {
       });
       setEvent({ ...created, checkin_url: checkinPath, absoluteUrl });
       setQrCode(qr);
-      setStatus("Event ready.");
     } catch (error) {
       setStatus(error.message);
     }
+  }
+
+  if (event && qrCode) {
+    return (
+      <>
+        <ThreeForceGraph3D users={users} />
+        <aside className="qr-overlay">
+          <p className="eyebrow">Check-in link</p>
+          <h2 className="qr-overlay-title">{event.name}</h2>
+          <img alt={`QR code for ${event.name}`} src={qrCode} />
+          <code>{event.absoluteUrl}</code>
+          <Link className="secondary-cta wide" to={event.checkin_url}>
+            Open check-in page
+          </Link>
+        </aside>
+      </>
+    );
   }
 
   return (
@@ -531,18 +752,103 @@ function NewEventPage() {
           {status && <p className="form-status">{status}</p>}
         </form>
       </section>
-      {event && (
-        <section className="qr-card">
-          <p className="eyebrow">Check-in link</p>
-          <h2>{event.name}</h2>
-          <img alt={`QR code for ${event.name}`} src={qrCode} />
-          <code>{event.absoluteUrl}</code>
-          <Link className="secondary-cta wide" to={event.checkin_url}>
-            Open check-in page
-          </Link>
+    </main>
+  );
+}
+
+function ComparePage() {
+  const [form, setForm] = useState({ email_a: "", email_b: "" });
+  const [result, setResult] = useState(null);
+  const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  function updateField(e) {
+    const { name, value } = e.target;
+    setForm((f) => ({ ...f, [name]: value }));
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setLoading(true);
+    setResult(null);
+    setStatus("Asking the AI…");
+    try {
+      const [comparison, userA, userB] = await Promise.all([
+        api.compareUsers(form.email_a.trim(), form.email_b.trim()),
+        api.getUserByEmail(form.email_a.trim()),
+        api.getUserByEmail(form.email_b.trim()),
+      ]);
+      setResult({ ...comparison, userA, userB });
+      setStatus("");
+    } catch (err) {
+      setStatus(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="compare-page page-enter">
+      <section className="compare-command">
+        <p className="eyebrow">AI Compare</p>
+        <h1>Who out-devs who?</h1>
+        <form className="compare-form" onSubmit={submit}>
+          <Field label="First dev" name="email_a" onChange={updateField} placeholder="alice@example.com" required type="email" value={form.email_a} />
+          <Field label="Second dev" name="email_b" onChange={updateField} placeholder="bob@example.com" required type="email" value={form.email_b} />
+          <button className="primary-cta compare-submit" disabled={loading} type="submit">
+            {loading ? "…" : "Compare"}
+          </button>
+        </form>
+        {status && <div className="command-meta"><span>{status}</span></div>}
+      </section>
+
+      {result && (
+        <section className="compare-result">
+          <div className="compare-arena">
+            <CompareCard sharedWith={result.userB} user={result.userA} />
+            <div className="compare-vs-col">
+              <span className="compare-vs">VS</span>
+            </div>
+            <CompareCard sharedWith={result.userA} user={result.userB} />
+          </div>
+          <div className="compare-verdict">
+            <p className="eyebrow">AI Verdict</p>
+            <p className="compare-verdict-text">"{result.summary}"</p>
+          </div>
         </section>
       )}
     </main>
+  );
+}
+
+function CompareCard({ user, sharedWith }) {
+  const navigate = useNavigate();
+  if (!user) return <div className="compare-card compare-card-empty" />;
+  const shared = sharedWith ? sharedProfileAttributes(user, sharedWith) : [];
+  return (
+    <article
+      className="compare-card"
+      role="button"
+      tabIndex={0}
+      onClick={() => navigate(`/profile/${user.id}`)}
+      onKeyDown={(e) => { if (e.key === "Enter") navigate(`/profile/${user.id}`); }}
+    >
+      <div className="compare-card-header">
+        <Avatar user={user} large />
+        <div>
+          <strong>{user.name}</strong>
+          <span>{[user.role, user.company].filter(Boolean).join(" · ")}</span>
+        </div>
+      </div>
+      <div className="attribute-grid">
+        {profileAttributes.map((attr) => (
+          <div key={attr.key} className={`attribute-pill${shared.includes(attr.key) ? " shared" : ""}`}>
+            <span>{attr.label}</span>
+            <strong>{user[attr.key] || "Unknown"}</strong>
+          </div>
+        ))}
+      </div>
+    </article>
   );
 }
 
@@ -783,6 +1089,9 @@ const api = {
   async confirmCheckin(email, eventId) {
     const data = await request("/api/checkin/confirm", jsonOptions({ email, event_id: eventId }));
     return data.user ?? data;
+  },
+  async compareUsers(emailA, emailB) {
+    return request("/api/users/compare", jsonOptions({ user_a_email: emailA, user_b_email: emailB }));
   },
 };
 
