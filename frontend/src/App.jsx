@@ -1,7 +1,7 @@
 import * as d3 from "d3";
 import QRCode from "qrcode";
 import * as THREE from "three";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -208,10 +208,10 @@ const LangCtx = createContext({ lang: "en", setLang: () => {} });
 
 function useLang() {
   const { lang } = useContext(LangCtx);
-  return (key, ...args) => {
+  return useCallback((key, ...args) => {
     const val = T[lang]?.[key] ?? T.en[key] ?? key;
     return typeof val === "function" ? val(...args) : val;
-  };
+  }, [lang]);
 }
 
 // ── profile attribute definitions ─────────────────────────────────────────────
@@ -344,7 +344,8 @@ function NetworkPage() {
     return () => {
       ignore = true;
     };
-  }, [navigate, t]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigate]);
 
   return (
     <main className="network-page page-enter">
@@ -379,7 +380,7 @@ function SearchPage() {
   const [users, setUsers] = useState([]);
   const [status, setStatus] = useState("");
 
-  useEffect(() => { setStatus(t("srch_idle")); }, [t]);
+  useEffect(() => { setStatus(t("srch_idle")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function runSearch(event) {
     event.preventDefault();
@@ -664,7 +665,7 @@ function CheckinPage() {
     return () => {
       ignore = true;
     };
-  }, [eventId, initialEmail, navigate, t]);
+  }, [eventId, initialEmail, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function verify(event) {
     event.preventDefault();
