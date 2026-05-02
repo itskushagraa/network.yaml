@@ -733,10 +733,13 @@ function CheckinPage() {
 
 function ThreeForceGraph3D({ users }) {
   const mountRef = useRef(null);
+  const tooltipRef = useRef(null);
   const t = useLang();
   const graphUsers = useMemo(() => {
     const byId = new Map();
-    [...normalizeUsers(users), ...demoGraphUsers].forEach((user) => {
+    const realUsers = normalizeUsers(users);
+    const fallbackUsers = realUsers.length >= 15 ? [] : demoGraphUsers;
+    [...realUsers, ...fallbackUsers].forEach((user) => {
       const id = user.id || user.email || user.name;
       if (id && !byId.has(id)) {
         byId.set(id, { ...user, id });
@@ -747,6 +750,7 @@ function ThreeForceGraph3D({ users }) {
 
   useEffect(() => {
     const el = mountRef.current;
+    const tooltip = tooltipRef.current;
     if (!el) return;
 
     const width = Math.max(el.clientWidth || window.innerWidth, 320);
@@ -865,6 +869,9 @@ function ThreeForceGraph3D({ users }) {
     const nodeMesh = new THREE.InstancedMesh(sphereGeo, nodeMat, nodeData.length);
     const matrix = new THREE.Matrix4();
     const scale = new THREE.Vector3();
+    const baseColor = new THREE.Color(0x59f0c8);
+    const realColor = new THREE.Color(0xf3c969);
+    const hoverColor = new THREE.Color(0xffffff);
     nodeData.forEach((node, index) => {
       const sharedWeight = visibleEdges.reduce((total, edge) => (
         edge.i === index || edge.j === index ? total + edge.weight : total
@@ -877,9 +884,25 @@ function ThreeForceGraph3D({ users }) {
         scale,
       );
       nodeMesh.setMatrixAt(index, matrix);
+      nodeMesh.setColorAt(index, node.user.id?.startsWith("demo-") ? baseColor : realColor);
     });
     nodeMesh.instanceMatrix.needsUpdate = true;
+    if (nodeMesh.instanceColor) {
+      nodeMesh.instanceColor.needsUpdate = true;
+    }
     graphRoot.add(nodeMesh);
+
+    const glowGeo = new THREE.SphereGeometry(9.5, 18, 18);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const hoverGlow = new THREE.Mesh(glowGeo, glowMat);
+    hoverGlow.visible = false;
+    graphRoot.add(hoverGlow);
 
     const edgePositions = new Float32Array(visibleEdges.length * 6);
     visibleEdges.forEach((edge, index) => {
@@ -926,20 +949,86 @@ function ThreeForceGraph3D({ users }) {
     let targetRotationX = -0.18;
     let targetRotationY = 0.34;
     let orbitRadius = 340;
+    let hoveredIndex = null;
+    const pointer = new THREE.Vector2(99, 99);
+    const raycaster = new THREE.Raycaster();
+
+    function setHoveredNode(nextIndex, event) {
+      if (hoveredIndex === nextIndex && !event) {
+        return;
+      }
+
+      if (hoveredIndex !== null && nodeMesh.instanceColor) {
+        const previousNode = nodeData[hoveredIndex];
+        nodeMesh.setColorAt(hoveredIndex, previousNode.user.id?.startsWith("demo-") ? baseColor : realColor);
+      }
+
+      hoveredIndex = nextIndex;
+
+      if (hoveredIndex === null) {
+        hoverGlow.visible = false;
+        el.classList.remove("is-node-hovered");
+        if (tooltip) {
+          tooltip.classList.remove("visible");
+        }
+      } else {
+        const node = nodeData[hoveredIndex];
+        nodeMesh.setColorAt(hoveredIndex, hoverColor);
+        hoverGlow.position.set(node.x, node.y, node.z);
+        hoverGlow.visible = true;
+        el.classList.add("is-node-hovered");
+        if (tooltip && event) {
+          tooltip.textContent = node.user.name || node.user.email || "Local Branch member";
+          tooltip.style.left = `${event.clientX}px`;
+          tooltip.style.top = `${event.clientY}px`;
+          tooltip.classList.add("visible");
+        }
+      }
+
+      if (nodeMesh.instanceColor) {
+        nodeMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    function updatePointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function updateHover(event) {
+      if (isDragging) {
+        return;
+      }
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const [hit] = raycaster.intersectObject(nodeMesh, false);
+      if (hit?.instanceId !== undefined) {
+        setHoveredNode(hit.instanceId, event);
+      } else {
+        setHoveredNode(null, event);
+      }
+    }
 
     const onPointerDown = (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; };
     const onPointerMove = (e) => {
-      if (!isDragging) return;
+      if (!isDragging) {
+        updateHover(e);
+        return;
+      }
       targetRotationY += (e.clientX - prevMouse.x) * 0.006;
       targetRotationX += (e.clientY - prevMouse.y) * 0.006;
       targetRotationX = Math.max(-1.1, Math.min(1.1, targetRotationX));
       prevMouse = { x: e.clientX, y: e.clientY };
+      setHoveredNode(null, e);
     };
+    const onPointerLeave = (e) => { setHoveredNode(null, e); };
     const onPointerUp = () => { isDragging = false; };
     const onWheel = (e) => { orbitRadius = Math.max(160, Math.min(620, orbitRadius + e.deltaY * 0.28)); };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
 
@@ -968,12 +1057,15 @@ function ThreeForceGraph3D({ users }) {
     return () => {
       cancelAnimationFrame(animId);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
       sphereGeo.dispose();
       nodeMat.dispose();
+      glowGeo.dispose();
+      glowMat.dispose();
       edgeGeo.dispose();
       edgeMat.dispose();
       starGeo.dispose();
@@ -993,6 +1085,7 @@ function ThreeForceGraph3D({ users }) {
   return (
     <div className="three-graph-wrapper">
       <div ref={mountRef} className="three-graph-container" />
+      <div ref={tooltipRef} className="three-graph-tooltip" />
       {graphUsers.length === 0 && <p className="three-graph-loading">{t("ev_graph_loading")}</p>}
     </div>
   );
@@ -1004,6 +1097,7 @@ function NewEventPage() {
   const [event, setEvent] = useState(null);
   const [qrCode, setQrCode] = useState("");
   const [users, setUsers] = useState([]);
+  const usersSignatureRef = useRef("");
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -1014,7 +1108,32 @@ function NewEventPage() {
 
   useEffect(() => {
     if (!qrCode) return;
-    api.searchUsers("", 200).then(setUsers).catch(() => {});
+
+    let ignore = false;
+
+    async function refreshUsers() {
+      try {
+        const nextUsers = await api.searchUsers("", 100);
+        const signature = nextUsers
+          .map((user) => `${user.id}:${user.updated_at ?? user.updatedAt ?? ""}`)
+          .sort()
+          .join("|");
+
+        if (!ignore && signature && signature !== usersSignatureRef.current) {
+          usersSignatureRef.current = signature;
+          setUsers(nextUsers);
+        }
+      } catch {
+        // Keep the demo graph alive if Elastic is temporarily unavailable.
+      }
+    }
+
+    refreshUsers();
+    const intervalId = window.setInterval(refreshUsers, 3500);
+    return () => {
+      ignore = true;
+      window.clearInterval(intervalId);
+    };
   }, [qrCode]);
 
   function updateField(nextEvent) {

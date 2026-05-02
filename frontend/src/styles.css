@@ -653,6 +653,39 @@ code {
   display: block;
 }
 
+.three-graph-container.is-node-hovered {
+  cursor: pointer;
+}
+
+.three-graph-tooltip {
+  position: fixed;
+  z-index: 80;
+  top: 0;
+  left: 0;
+  padding: 9px 13px;
+  border: 1px solid rgba(79, 224, 194, 0.42);
+  border-radius: 999px;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(79, 224, 194, 0.28), transparent 52%),
+    rgba(8, 11, 16, 0.82);
+  box-shadow: 0 0 34px rgba(79, 224, 194, 0.34);
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(16px, -50%) scale(0.94);
+  transition: opacity 160ms ease, transform 160ms ease;
+  white-space: nowrap;
+  backdrop-filter: blur(18px);
+}
+
+.three-graph-tooltip.visible {
+  opacity: 1;
+  transform: translate(16px, -50%) scale(1);
+}
+
 .three-graph-loading {
   position: absolute;
   inset: 0;
