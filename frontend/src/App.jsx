@@ -226,6 +226,24 @@ const profileAttributes = [
   { key: "country_of_origin", labelKey: "attr_region" },
 ];
 
+const demoGraphUsers = [
+  { id: "demo-1", name: "Maya Chen", role: "Frontend Engineer", company: "Cloudflare", education: "UBC", editor: "VS Code", os: "macOS", first_programming_language: "JavaScript", country_of_origin: "Canada" },
+  { id: "demo-2", name: "Arjun Patel", role: "Platform Engineer", company: "Shopify", education: "SFU", editor: "Neovim", os: "Linux", first_programming_language: "Python", country_of_origin: "India" },
+  { id: "demo-3", name: "Sofia Martinez", role: "Data Engineer", company: "Elastic", education: "BCIT", editor: "VS Code", os: "Linux", first_programming_language: "Java", country_of_origin: "Mexico" },
+  { id: "demo-4", name: "Noah Williams", role: "Founder", company: "Independent", education: "UBC", editor: "Cursor", os: "macOS", first_programming_language: "Python", country_of_origin: "Canada" },
+  { id: "demo-5", name: "Leila Haddad", role: "Security Engineer", company: "Microsoft", education: "SFU", editor: "IntelliJ", os: "Windows", first_programming_language: "C++", country_of_origin: "Lebanon" },
+  { id: "demo-6", name: "Kenji Sato", role: "Backend Engineer", company: "Amazon", education: "UBC", editor: "Neovim", os: "Linux", first_programming_language: "Go", country_of_origin: "Japan" },
+  { id: "demo-7", name: "Ava Johnson", role: "Product Designer", company: "Hootsuite", education: "Emily Carr", editor: "VS Code", os: "macOS", first_programming_language: "HTML", country_of_origin: "Canada" },
+  { id: "demo-8", name: "Ibrahim Okafor", role: "ML Engineer", company: "Cohere", education: "Waterloo", editor: "Jupyter", os: "Linux", first_programming_language: "Python", country_of_origin: "Nigeria" },
+  { id: "demo-9", name: "Emma Dubois", role: "Developer Advocate", company: "Elastic", education: "McGill", editor: "VS Code", os: "macOS", first_programming_language: "Ruby", country_of_origin: "France" },
+  { id: "demo-10", name: "Lucas Nguyen", role: "Full Stack Engineer", company: "Startup", education: "BCIT", editor: "WebStorm", os: "Windows", first_programming_language: "JavaScript", country_of_origin: "Vietnam" },
+  { id: "demo-11", name: "Priya Sharma", role: "Cloud Architect", company: "Google", education: "UBC", editor: "VS Code", os: "Linux", first_programming_language: "Java", country_of_origin: "India" },
+  { id: "demo-12", name: "Owen Clarke", role: "DevOps Engineer", company: "Telus", education: "SFU", editor: "Neovim", os: "Linux", first_programming_language: "Bash", country_of_origin: "Ireland" },
+  { id: "demo-13", name: "Fatima Alami", role: "Student", company: "UBC", education: "UBC", editor: "VS Code", os: "macOS", first_programming_language: "Python", country_of_origin: "Morocco" },
+  { id: "demo-14", name: "Diego Silva", role: "Mobile Engineer", company: "Clio", education: "BCIT", editor: "Xcode", os: "macOS", first_programming_language: "Swift", country_of_origin: "Brazil" },
+  { id: "demo-15", name: "Grace Kim", role: "Backend Engineer", company: "Stripe", education: "Waterloo", editor: "IntelliJ", os: "Linux", first_programming_language: "Kotlin", country_of_origin: "South Korea" },
+];
+
 function App() {
   const [lang, setLang] = useState(() => localStorage.getItem("lb_lang") ?? "en");
 
@@ -310,7 +328,7 @@ function NetworkPage() {
   const t = useLang();
   const [user, setUser] = useState(null);
   const [relatedUsers, setRelatedUsers] = useState([]);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(t("net_loading"));
 
   useEffect(() => {
     let ignore = false;
@@ -339,7 +357,6 @@ function NetworkPage() {
       }
     }
 
-    setStatus(t("net_loading"));
     loadNetwork();
     return () => {
       ignore = true;
@@ -378,9 +395,7 @@ function SearchPage() {
   const t = useLang();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
-  const [status, setStatus] = useState("");
-
-  useEffect(() => { setStatus(t("srch_idle")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [status, setStatus] = useState(t("srch_idle"));
 
   async function runSearch(event) {
     event.preventDefault();
@@ -719,25 +734,39 @@ function CheckinPage() {
 function ThreeForceGraph3D({ users }) {
   const mountRef = useRef(null);
   const t = useLang();
+  const graphUsers = useMemo(() => {
+    const byId = new Map();
+    [...normalizeUsers(users), ...demoGraphUsers].forEach((user) => {
+      const id = user.id || user.email || user.name;
+      if (id && !byId.has(id)) {
+        byId.set(id, { ...user, id });
+      }
+    });
+    return [...byId.values()].slice(0, 72);
+  }, [users]);
 
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
 
-    const width = el.clientWidth || window.innerWidth;
-    const height = el.clientHeight || window.innerHeight;
+    const width = Math.max(el.clientWidth || window.innerWidth, 320);
+    const height = Math.max(el.clientHeight || window.innerHeight, 320);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 2000);
-    camera.position.set(0, 0, 300);
+    camera.position.set(0, 0, 340);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: window.devicePixelRatio <= 1.5,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(0x000000, 0);
     el.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
     const key = new THREE.DirectionalLight(0x84ffb8, 1.1);
     key.position.set(1, 2, 2);
     scene.add(key);
@@ -745,83 +774,47 @@ function ThreeForceGraph3D({ users }) {
     fill.position.set(-1, -1, -1);
     scene.add(fill);
 
-    const nodeData = users.map((u) => ({
-      user: u,
-      x: (Math.random() - 0.5) * 180,
-      y: (Math.random() - 0.5) * 180,
-      z: (Math.random() - 0.5) * 180,
-      vx: 0, vy: 0, vz: 0,
-    }));
+    const graphRoot = new THREE.Group();
+    scene.add(graphRoot);
+
+    const nodeData = graphUsers.map((user, index) => {
+      const radius = 86 + (index % 5) * 18;
+      const angle = index * 2.399963229728653;
+      const y = ((index / Math.max(graphUsers.length - 1, 1)) - 0.5) * 170;
+      const ring = Math.sqrt(Math.max(radius * radius - y * y * 0.34, 20));
+      return {
+        user,
+        x: Math.cos(angle) * ring,
+        y,
+        z: Math.sin(angle) * ring,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+      };
+    });
 
     const edgeData = [];
-    for (let i = 0; i < users.length; i++) {
-      for (let j = i + 1; j < users.length; j++) {
-        const shared = sharedProfileAttributes(users[i], users[j]);
+    for (let i = 0; i < graphUsers.length; i += 1) {
+      for (let j = i + 1; j < graphUsers.length; j += 1) {
+        const shared = sharedProfileAttributes(graphUsers[i], graphUsers[j]);
         if (shared.length > 0) {
           edgeData.push({ i, j, weight: shared.length });
         }
       }
     }
+    edgeData.sort((a, b) => b.weight - a.weight);
+    const visibleEdges = edgeData.slice(0, 220);
 
-    const sphereGeo = new THREE.SphereGeometry(4.5, 20, 20);
-    const nodeMeshes = nodeData.map((nd) => {
-      const mat = new THREE.MeshPhongMaterial({
-        color: 0x2e6b45,
-        emissive: 0x0d2e1a,
-        emissiveIntensity: 0.4,
-        shininess: 100,
-      });
-      const mesh = new THREE.Mesh(sphereGeo, mat);
-      mesh.position.set(nd.x, nd.y, nd.z);
-      scene.add(mesh);
-      return mesh;
-    });
+    const REPULSION = 1800;
+    const ATTRACTION = 0.012;
+    const CENTERING = 0.018;
+    const DAMPING = 0.74;
+    const layoutTicks = Math.min(90, Math.max(32, nodeData.length * 2));
 
-    const edgeObjects = edgeData.map((edge) => {
-      const opacity = Math.min(0.12 + edge.weight * 0.18, 0.85);
-      const mat = new THREE.LineBasicMaterial({ color: 0x4fe0c2, transparent: true, opacity });
-      const positions = new Float32Array(6);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-      const line = new THREE.Line(geo, mat);
-      scene.add(line);
-      return { line, positions: geo.attributes.position };
-    });
-
-    let isDragging = false;
-    let prevMouse = { x: 0, y: 0 };
-    let theta = 0.4;
-    let phi = 1.2;
-    let orbitRadius = 300;
-
-    const onPointerDown = (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; };
-    const onPointerMove = (e) => {
-      if (!isDragging) return;
-      theta -= (e.clientX - prevMouse.x) * 0.007;
-      phi = Math.max(0.08, Math.min(Math.PI - 0.08, phi - (e.clientY - prevMouse.y) * 0.007));
-      prevMouse = { x: e.clientX, y: e.clientY };
-    };
-    const onPointerUp = () => { isDragging = false; };
-    const onWheel = (e) => { orbitRadius = Math.max(80, Math.min(700, orbitRadius + e.deltaY * 0.35)); };
-
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
-    renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
-
-    const REPULSION = 2800;
-    const ATTRACTION = 0.03;
-    const CENTERING = 0.006;
-    const DAMPING = 0.87;
-    const MAX_TICKS = 320;
-    let tick = 0;
-
-    function simulateTick() {
-      if (tick >= MAX_TICKS || nodeData.length < 2) return;
-      tick++;
-      const alpha = 1 - tick / MAX_TICKS;
-      for (let i = 0; i < nodeData.length; i++) {
-        for (let j = i + 1; j < nodeData.length; j++) {
+    for (let tick = 0; tick < layoutTicks; tick += 1) {
+      const alpha = 1 - tick / layoutTicks;
+      for (let i = 0; i < nodeData.length; i += 1) {
+        for (let j = i + 1; j < nodeData.length; j += 1) {
           const dx = nodeData[j].x - nodeData[i].x;
           const dy = nodeData[j].y - nodeData[i].y;
           const dz = nodeData[j].z - nodeData[i].z;
@@ -830,47 +823,134 @@ function ThreeForceGraph3D({ users }) {
           const fx = (dx / dist) * force;
           const fy = (dy / dist) * force;
           const fz = (dz / dist) * force;
-          nodeData[i].vx -= fx; nodeData[i].vy -= fy; nodeData[i].vz -= fz;
-          nodeData[j].vx += fx; nodeData[j].vy += fy; nodeData[j].vz += fz;
+          nodeData[i].vx -= fx;
+          nodeData[i].vy -= fy;
+          nodeData[i].vz -= fz;
+          nodeData[j].vx += fx;
+          nodeData[j].vy += fy;
+          nodeData[j].vz += fz;
         }
       }
-      for (const edge of edgeData) {
+      for (const edge of visibleEdges) {
         const a = nodeData[edge.i];
         const b = nodeData[edge.j];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dz = b.z - a.z;
-        const str = ATTRACTION * edge.weight * alpha;
-        a.vx += dx * str; a.vy += dy * str; a.vz += dz * str;
-        b.vx -= dx * str; b.vy -= dy * str; b.vz -= dz * str;
+        const strength = ATTRACTION * edge.weight * alpha;
+        a.vx += dx * strength;
+        a.vy += dy * strength;
+        a.vz += dz * strength;
+        b.vx -= dx * strength;
+        b.vy -= dy * strength;
+        b.vz -= dz * strength;
       }
-      for (const nd of nodeData) {
-        nd.vx = (nd.vx - nd.x * CENTERING) * DAMPING;
-        nd.vy = (nd.vy - nd.y * CENTERING) * DAMPING;
-        nd.vz = (nd.vz - nd.z * CENTERING) * DAMPING;
-        nd.x += nd.vx; nd.y += nd.vy; nd.z += nd.vz;
+      for (const node of nodeData) {
+        node.vx = (node.vx - node.x * CENTERING) * DAMPING;
+        node.vy = (node.vy - node.y * CENTERING) * DAMPING;
+        node.vz = (node.vz - node.z * CENTERING) * DAMPING;
+        node.x += node.vx;
+        node.y += node.vy;
+        node.z += node.vz;
       }
     }
+
+    const sphereGeo = new THREE.SphereGeometry(5.2, 12, 12);
+    const nodeMat = new THREE.MeshPhongMaterial({
+      color: 0x59f0c8,
+      emissive: 0x12372c,
+      emissiveIntensity: 0.48,
+      shininess: 78,
+    });
+    const nodeMesh = new THREE.InstancedMesh(sphereGeo, nodeMat, nodeData.length);
+    const matrix = new THREE.Matrix4();
+    const scale = new THREE.Vector3();
+    nodeData.forEach((node, index) => {
+      const sharedWeight = visibleEdges.reduce((total, edge) => (
+        edge.i === index || edge.j === index ? total + edge.weight : total
+      ), 0);
+      const size = 0.72 + Math.min(sharedWeight, 12) * 0.045;
+      scale.setScalar(size);
+      matrix.compose(
+        new THREE.Vector3(node.x, node.y, node.z),
+        new THREE.Quaternion(),
+        scale,
+      );
+      nodeMesh.setMatrixAt(index, matrix);
+    });
+    nodeMesh.instanceMatrix.needsUpdate = true;
+    graphRoot.add(nodeMesh);
+
+    const edgePositions = new Float32Array(visibleEdges.length * 6);
+    visibleEdges.forEach((edge, index) => {
+      const a = nodeData[edge.i];
+      const b = nodeData[edge.j];
+      const offset = index * 6;
+      edgePositions.set([a.x, a.y, a.z, b.x, b.y, b.z], offset);
+    });
+    const edgeGeo = new THREE.BufferGeometry();
+    edgeGeo.setAttribute("position", new THREE.BufferAttribute(edgePositions, 3));
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x4fe0c2,
+      transparent: true,
+      opacity: visibleEdges.length > 150 ? 0.24 : 0.34,
+    });
+    const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
+    graphRoot.add(edgeLines);
+
+    const starCount = 180;
+    const starPositions = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i += 1) {
+      const radius = 260 + (i % 7) * 34;
+      const angle = i * 2.399963229728653;
+      starPositions.set([
+        Math.cos(angle) * radius,
+        ((i % 29) - 14) * 10,
+        Math.sin(angle) * radius,
+      ], i * 3);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0x84a7ff,
+      size: 1.5,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let targetRotationX = -0.18;
+    let targetRotationY = 0.34;
+    let orbitRadius = 340;
+
+    const onPointerDown = (e) => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; };
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      targetRotationY += (e.clientX - prevMouse.x) * 0.006;
+      targetRotationX += (e.clientY - prevMouse.y) * 0.006;
+      targetRotationX = Math.max(-1.1, Math.min(1.1, targetRotationX));
+      prevMouse = { x: e.clientX, y: e.clientY };
+    };
+    const onPointerUp = () => { isDragging = false; };
+    const onWheel = (e) => { orbitRadius = Math.max(160, Math.min(620, orbitRadius + e.deltaY * 0.28)); };
+
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
 
     let animId;
     function animate() {
       animId = requestAnimationFrame(animate);
-      simulateTick();
-      for (let i = 0; i < nodeData.length; i++) {
-        nodeMeshes[i].position.set(nodeData[i].x, nodeData[i].y, nodeData[i].z);
-      }
-      for (let e = 0; e < edgeData.length; e++) {
-        const edge = edgeData[e];
-        const pos = edgeObjects[e].positions;
-        pos.setXYZ(0, nodeData[edge.i].x, nodeData[edge.i].y, nodeData[edge.i].z);
-        pos.setXYZ(1, nodeData[edge.j].x, nodeData[edge.j].y, nodeData[edge.j].z);
-        pos.needsUpdate = true;
-      }
-      camera.position.set(
-        orbitRadius * Math.sin(phi) * Math.sin(theta),
-        orbitRadius * Math.cos(phi),
-        orbitRadius * Math.sin(phi) * Math.cos(theta),
-      );
+      targetRotationY += isDragging ? 0 : 0.0018;
+      graphRoot.rotation.x += (targetRotationX - graphRoot.rotation.x) * 0.08;
+      graphRoot.rotation.y += (targetRotationY - graphRoot.rotation.y) * 0.08;
+      stars.rotation.y += 0.0006;
+      camera.position.z += (orbitRadius - camera.position.z) * 0.08;
       camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
     }
@@ -893,6 +973,11 @@ function ThreeForceGraph3D({ users }) {
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
       sphereGeo.dispose();
+      nodeMat.dispose();
+      edgeGeo.dispose();
+      edgeMat.dispose();
+      starGeo.dispose();
+      starMat.dispose();
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
@@ -903,12 +988,12 @@ function ThreeForceGraph3D({ users }) {
       renderer.dispose();
       if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
     };
-  }, [users]);
+  }, [graphUsers]);
 
   return (
     <div className="three-graph-wrapper">
       <div ref={mountRef} className="three-graph-container" />
-      {users.length === 0 && <p className="three-graph-loading">{t("ev_graph_loading")}</p>}
+      {graphUsers.length === 0 && <p className="three-graph-loading">{t("ev_graph_loading")}</p>}
     </div>
   );
 }
