@@ -1,7 +1,7 @@
 import * as d3 from "d3";
 import QRCode from "qrcode";
 import * as THREE from "three";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   Link,
   Navigate,
@@ -17,40 +17,250 @@ import "./styles.css";
 
 const apiBaseUrl = "/backend";
 
+// ── i18n ──────────────────────────────────────────────────────────────────────
+
+const T = {
+  en: {
+    // nav
+    nav_search: "Search",
+    nav_network: "Your Network",
+    // landing
+    land_eyebrow: "Local Branch",
+    land_h1: "Scan the event QR to enter.",
+    land_lede: "Local Branch starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.",
+    // network
+    net_eyebrow: "Your Network",
+    net_h1: "Your Network",
+    net_loading: "Loading your network...",
+    net_connections: (n) => `${n} shared-attribute connection${n !== 1 ? "s" : ""}`,
+    net_empty: "No shared-attribute connections yet",
+    // search
+    srch_eyebrow: "Search",
+    srch_h1: "Search by any attribute.",
+    srch_placeholder: "Try: people who use Neovim, learned Python, studied at UBC...",
+    srch_idle: "Search by role, company, education, code editor, operating system, first language, or country of origin.",
+    srch_enter: "Enter an attribute to search.",
+    srch_searching: "Searching Elastic...",
+    srch_results: (n) => `${n} people found`,
+    srch_none: "No matching people found",
+    // signup
+    su_back: "Back",
+    su_eyebrow: "Join Local Branch",
+    su_h1: "Create your attribute node.",
+    su_f_name: "What should people call you?",
+    su_f_name_ph: "Ada Lovelace",
+    su_f_email: "What email should we use for check-in?",
+    su_f_email_ph: "ada@example.com",
+    su_f_role: "What role or job title describes you?",
+    su_f_role_ph: "Frontend engineer, student, founder...",
+    su_f_company: "Where do you work or build?",
+    su_f_company_ph: "Company, school, startup, or independent",
+    su_f_education: "Where did you study or learn?",
+    su_f_education_ph: "UBC, SFU, bootcamp, self-taught...",
+    su_f_editor: "What code editor do you use?",
+    su_f_editor_ph: "VS Code, Neovim, IntelliJ...",
+    su_f_os: "What operating system do you use?",
+    su_f_os_ph: "macOS, Linux, Windows...",
+    su_f_language: "What was the first programming language you learned?",
+    su_f_language_ph: "Python, JavaScript, Java...",
+    su_f_origin: "What country are you originally from?",
+    su_f_origin_ph: "Canada, India, Brazil...",
+    su_cta: "Create profile",
+    su_loading: "Creating profile...",
+    su_conflict: "That email already has a Local Branch profile. Use the event check-in flow with that email instead of signing up again.",
+    // profile
+    prof_eyebrow: "Profile",
+    prof_loading: "Loading profile...",
+    prof_attrs: "Profile attributes",
+    prof_events: "Events attended",
+    prof_no_events: "No check-ins yet.",
+    // attribute labels
+    attr_role: "Role / job title",
+    attr_company: "Company / team",
+    attr_education: "Education",
+    attr_editor: "Code editor",
+    attr_os: "Operating system",
+    attr_language: "First programming language",
+    attr_region: "Country of origin",
+    // check-in
+    ci_eyebrow: "Event check-in",
+    ci_h1: "Join this branch.",
+    ci_f_email: "What email are you checking in with?",
+    ci_f_email_ph: "you@example.com",
+    ci_cta: "Continue",
+    ci_checking: "Checking directory...",
+    ci_found: "Profile found. Confirm check-in.",
+    ci_confirm: "Confirm check-in",
+    // new event
+    ev_eyebrow: "Create event",
+    ev_h1: "Make the next branch point.",
+    ev_f_name: "What is this event called?",
+    ev_f_name_ph: "Cloud Summit Afterparty",
+    ev_f_location: "Where is it happening?",
+    ev_f_date: "When does it start?",
+    ev_f_org: "What organizer email owns this event?",
+    ev_f_org_ph: "organizer@example.com",
+    ev_f_desc: "What should attendees know before they scan?",
+    ev_cta: "Generate check-in QR",
+    ev_ready: "Event ready.",
+    ev_creating: "Creating event...",
+    ev_qr_eyebrow: "Check-in link",
+    ev_qr_open: "Open check-in page",
+    ev_graph_loading: "Loading community graph…",
+    // verdict
+    verd_eyebrow: "AI Verdict",
+    verd_loading: "Sizing up the competition…",
+  },
+  fr: {
+    // nav
+    nav_search: "Recherche",
+    nav_network: "Votre Réseau",
+    // landing
+    land_eyebrow: "Local Branch",
+    land_h1: "Scannez le QR de l’événement pour entrer.",
+    land_lede: "Local Branch commence par un enregistrement à un événement. Scannez le code QR affiché par l’organisateur pour rejoindre et ouvrir votre réseau.",
+    // network
+    net_eyebrow: "Votre Réseau",
+    net_h1: "Votre Réseau",
+    net_loading: "Chargement de votre réseau…",
+    net_connections: (n) => `${n} connexion${n !== 1 ? "s" : ""} avec attributs partagés`,
+    net_empty: "Aucune connexion avec attributs partagés",
+    // search
+    srch_eyebrow: "Recherche",
+    srch_h1: "Recherchez par n’importe quel attribut.",
+    srch_placeholder: "Essayez : personnes utilisant Neovim, ayant appris Python, étudié à UBC…",
+    srch_idle: "Recherchez par rôle, entreprise, éducation, éditeur, système d’exploitation, premier langage ou pays d’origine.",
+    srch_enter: "Entrez un attribut à rechercher.",
+    srch_searching: "Recherche dans Elasticsearch…",
+    srch_results: (n) => `${n} personne${n !== 1 ? "s" : ""} trouvée${n !== 1 ? "s" : ""}`,
+    srch_none: "Aucune personne trouvée",
+    // signup
+    su_back: "Retour",
+    su_eyebrow: "Rejoindre Local Branch",
+    su_h1: "Créez votre nœud d’attributs.",
+    su_f_name: "Comment devrait-on vous appeler ?",
+    su_f_name_ph: "Ada Lovelace",
+    su_f_email: "Quel courriel utiliser pour l’enregistrement ?",
+    su_f_email_ph: "ada@exemple.com",
+    su_f_role: "Quel rôle ou titre vous décrit ?",
+    su_f_role_ph: "Ingénieure frontend, étudiant, fondatrice…",
+    su_f_company: "Où travaillez-vous ou construisez-vous ?",
+    su_f_company_ph: "Entreprise, école, startup ou indépendant",
+    su_f_education: "Où avez-vous étudié ou appris ?",
+    su_f_education_ph: "UBC, SFU, bootcamp, autodidacte…",
+    su_f_editor: "Quel éditeur de code utilisez-vous ?",
+    su_f_editor_ph: "VS Code, Neovim, IntelliJ…",
+    su_f_os: "Quel système d’exploitation utilisez-vous ?",
+    su_f_os_ph: "macOS, Linux, Windows…",
+    su_f_language: "Quel a été votre premier langage de programmation ?",
+    su_f_language_ph: "Python, JavaScript, Java…",
+    su_f_origin: "De quel pays êtes-vous originaire ?",
+    su_f_origin_ph: "Canada, Inde, Brésil…",
+    su_cta: "Créer le profil",
+    su_loading: "Création du profil…",
+    su_conflict: "Ce courriel possède déjà un profil Local Branch. Utilisez le flux d’enregistrement avec ce courriel.",
+    // profile
+    prof_eyebrow: "Profil",
+    prof_loading: "Chargement du profil…",
+    prof_attrs: "Attributs du profil",
+    prof_events: "Événements assistés",
+    prof_no_events: "Aucun enregistrement.",
+    // attribute labels
+    attr_role: "Rôle / titre",
+    attr_company: "Entreprise / équipe",
+    attr_education: "Éducation",
+    attr_editor: "Éditeur de code",
+    attr_os: "Système d’exploitation",
+    attr_language: "Premier langage",
+    attr_region: "Pays d’origine",
+    // check-in
+    ci_eyebrow: "Enregistrement",
+    ci_h1: "Rejoignez cette branche.",
+    ci_f_email: "Quel courriel utilisez-vous pour l’enregistrement ?",
+    ci_f_email_ph: "vous@exemple.com",
+    ci_cta: "Continuer",
+    ci_checking: "Vérification du répertoire…",
+    ci_found: "Profil trouvé. Confirmez l’enregistrement.",
+    ci_confirm: "Confirmer l’enregistrement",
+    // new event
+    ev_eyebrow: "Créer un événement",
+    ev_h1: "Préparez le prochain point de branchement.",
+    ev_f_name: "Comment s’appelle cet événement ?",
+    ev_f_name_ph: "Soirée après le Cloud Summit",
+    ev_f_location: "Où se déroule-t-il ?",
+    ev_f_date: "Quand commence-t-il ?",
+    ev_f_org: "Quel courriel d’organisateur gère cet événement ?",
+    ev_f_org_ph: "organisateur@exemple.com",
+    ev_f_desc: "Que doivent savoir les participants avant de scanner ?",
+    ev_cta: "Générer le QR d’enregistrement",
+    ev_ready: "Événement prêt.",
+    ev_creating: "Création de l’événement…",
+    ev_qr_eyebrow: "Lien d’enregistrement",
+    ev_qr_open: "Ouvrir la page d’enregistrement",
+    ev_graph_loading: "Chargement du graphe communautaire…",
+    // verdict
+    verd_eyebrow: "Verdict IA",
+    verd_loading: "Évaluation de la concurrence…",
+  },
+};
+
+const LangCtx = createContext({ lang: "en", setLang: () => {} });
+
+function useLang() {
+  const { lang } = useContext(LangCtx);
+  return (key, ...args) => {
+    const val = T[lang]?.[key] ?? T.en[key] ?? key;
+    return typeof val === "function" ? val(...args) : val;
+  };
+}
+
+// ── profile attribute definitions ─────────────────────────────────────────────
+
 const profileAttributes = [
-  { key: "role", label: "Role / job title" },
-  { key: "company", label: "Company / team" },
-  { key: "education", label: "Education" },
-  { key: "editor", label: "Code editor" },
-  { key: "os", label: "Operating system" },
-  { key: "first_programming_language", label: "First programming language" },
-  { key: "country_of_origin", label: "Country of origin" },
+  { key: "role", labelKey: "attr_role" },
+  { key: "company", labelKey: "attr_company" },
+  { key: "education", labelKey: "attr_education" },
+  { key: "editor", labelKey: "attr_editor" },
+  { key: "os", labelKey: "attr_os" },
+  { key: "first_programming_language", labelKey: "attr_language" },
+  { key: "country_of_origin", labelKey: "attr_region" },
 ];
 
 function App() {
+  const [lang, setLang] = useState(() => localStorage.getItem("lb_lang") ?? "en");
+
+  function toggleLang() {
+    const next = lang === "en" ? "fr" : "en";
+    localStorage.setItem("lb_lang", next);
+    setLang(next);
+  }
+
   return (
-    <Router>
-      <Shell>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/network" element={<NetworkPage />} />
-          <Route path="/search" element={<SearchPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/profile/:userId" element={<ProfilePage />} />
-          <Route path="/checkin/:eventId" element={<CheckinPage />} />
-          <Route path="/events/new" element={<NewEventPage />} />
-          <Route path="/compare" element={<ComparePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Shell>
-    </Router>
+    <LangCtx.Provider value={{ lang, setLang: toggleLang }}>
+      <Router>
+        <Shell>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/network" element={<NetworkPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/profile/:userId" element={<ProfilePage />} />
+            <Route path="/checkin/:eventId" element={<CheckinPage />} />
+            <Route path="/events/new" element={<NewEventPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Shell>
+      </Router>
+    </LangCtx.Provider>
   );
 }
 
 function Shell({ children }) {
   const location = useLocation();
+  const { lang, setLang: toggleLang } = useContext(LangCtx);
+  const t = useLang();
   const hasSession = Boolean(getStoredUserId());
-  const showNav = ["/network", "/search", "/compare"].includes(location.pathname)
+  const showNav = ["/network", "/search"].includes(location.pathname)
     || location.pathname.startsWith("/profile/");
 
   return (
@@ -62,13 +272,17 @@ function Shell({ children }) {
           <span>LB</span>
           <strong>Local Branch</strong>
         </Link>
-        {showNav && (
-          <nav>
-            <Link to="/search">Search</Link>
-            <Link to="/compare">Compare</Link>
-            <Link to={hasSession ? "/network" : "/"}>Your Network</Link>
-          </nav>
-        )}
+        <div className="topbar-right">
+          {showNav && (
+            <nav>
+              <Link to="/search">{t("nav_search")}</Link>
+              <Link to={hasSession ? "/network" : "/"}>{t("nav_network")}</Link>
+            </nav>
+          )}
+          <button className="lang-toggle" type="button" onClick={toggleLang} aria-label="Toggle language">
+            {lang === "en" ? "FR" : "EN"}
+          </button>
+        </div>
       </header>
       {children}
     </div>
@@ -76,6 +290,7 @@ function Shell({ children }) {
 }
 
 function LandingPage() {
+  const t = useLang();
   if (getStoredUserId()) {
     return <Navigate to="/network" replace />;
   }
@@ -83,11 +298,9 @@ function LandingPage() {
   return (
     <main className="entry-page page-enter">
       <section className="entry-card">
-        <p className="eyebrow">Local Branch</p>
-        <h1>Scan the event QR to enter.</h1>
-        <p className="lede">
-          Local Branch starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.
-        </p>
+        <p className="eyebrow">{t("land_eyebrow")}</p>
+        <h1>{t("land_h1")}</h1>
+        <p className="lede">{t("land_lede")}</p>
       </section>
     </main>
   );
@@ -95,9 +308,10 @@ function LandingPage() {
 
 function NetworkPage() {
   const navigate = useNavigate();
+  const t = useLang();
   const [user, setUser] = useState(null);
   const [relatedUsers, setRelatedUsers] = useState([]);
-  const [status, setStatus] = useState("Loading your network...");
+  const [status, setStatus] = useState("");
 
   useEffect(() => {
     let ignore = false;
@@ -117,7 +331,7 @@ function NetworkPage() {
         if (!ignore) {
           setUser(profile);
           setRelatedUsers(related);
-          setStatus(related.length ? `${related.length} shared-attribute connections` : "No shared-attribute connections yet");
+          setStatus(related.length ? t("net_connections", related.length) : t("net_empty"));
         }
       } catch (error) {
         if (!ignore) {
@@ -126,17 +340,18 @@ function NetworkPage() {
       }
     }
 
+    setStatus(t("net_loading"));
     loadNetwork();
     return () => {
       ignore = true;
     };
-  }, [navigate]);
+  }, [navigate, t]);
 
   return (
     <main className="network-page page-enter">
       <section className="network-command">
-        <p className="eyebrow">Your Network</p>
-        <h1>Your Network</h1>
+        <p className="eyebrow">{t("net_eyebrow")}</p>
+        <h1>{t("net_h1")}</h1>
         <p>{status}</p>
       </section>
       <section className="graph-stage network-graph-stage">
@@ -160,24 +375,27 @@ function NetworkPage() {
 
 function SearchPage() {
   const navigate = useNavigate();
+  const t = useLang();
   const [query, setQuery] = useState("");
   const [users, setUsers] = useState([]);
-  const [status, setStatus] = useState("Search by role, company, education, code editor, operating system, first language, or country of origin.");
+  const [status, setStatus] = useState("");
+
+  useEffect(() => { setStatus(t("srch_idle")); }, [t]);
 
   async function runSearch(event) {
     event.preventDefault();
     if (!query.trim()) {
-      setStatus("Enter an attribute to search.");
+      setStatus(t("srch_enter"));
       setUsers([]);
       return;
     }
 
-    setStatus("Searching Elastic...");
+    setStatus(t("srch_searching"));
 
     try {
       const results = await api.searchUsers(query, 20);
       setUsers(results);
-      setStatus(results.length ? `${results.length} people found` : "No matching people found");
+      setStatus(results.length ? t("srch_results", results.length) : t("srch_none"));
     } catch (error) {
       setStatus(error.message);
     }
@@ -187,16 +405,16 @@ function SearchPage() {
     <main className="search-page page-enter">
       <section className="search-command">
         <div>
-          <p className="eyebrow">Search</p>
-          <h1>Search by any attribute.</h1>
+          <p className="eyebrow">{t("srch_eyebrow")}</p>
+          <h1>{t("srch_h1")}</h1>
         </div>
         <form onSubmit={runSearch}>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Try: people who use Neovim, learned Python, studied at UBC..."
+            placeholder={t("srch_placeholder")}
           />
-          <button type="submit">Search</button>
+          <button type="submit">{t("nav_search")}</button>
         </form>
         <div className="command-meta">
           <span>{status}</span>
@@ -240,6 +458,7 @@ function SignupPage() {
 }
 
 function SignupModal({ initialEmail = "", onClose, onCreated }) {
+  const t = useLang();
   const [status, setStatus] = useState("");
   const [form, setForm] = useState({
     name: "",
@@ -260,14 +479,14 @@ function SignupModal({ initialEmail = "", onClose, onCreated }) {
 
   async function submit(event) {
     event.preventDefault();
-    setStatus("Creating profile...");
+    setStatus(t("su_loading"));
 
     try {
       const user = await api.createUser(form);
       onCreated(user);
     } catch (error) {
       if (error.status === 409) {
-        setStatus("That email already has a Local Branch profile. Use the event check-in flow with that email instead of signing up again.");
+        setStatus(t("su_conflict"));
         return;
       }
       setStatus(error.message);
@@ -276,22 +495,20 @@ function SignupModal({ initialEmail = "", onClose, onCreated }) {
 
   return (
     <section className="form-card signup-card">
-      <button className="form-back" type="button" onClick={onClose}>Back</button>
-      <p className="eyebrow">Join Local Branch</p>
-      <h1>Create your attribute node.</h1>
+      <button className="form-back" type="button" onClick={onClose}>{t("su_back")}</button>
+      <p className="eyebrow">{t("su_eyebrow")}</p>
+      <h1>{t("su_h1")}</h1>
       <form onSubmit={submit}>
-        <Field label="What should people call you?" name="name" onChange={updateField} placeholder="Ada Lovelace" required value={form.name} />
-        <Field label="What email should we use for check-in?" name="email" onChange={updateField} placeholder="ada@example.com" required type="email" value={form.email} />
-        <Field label="What role or job title describes you?" name="role" onChange={updateField} placeholder="Frontend engineer, student, founder..." required value={form.role} />
-        <Field label="Where do you work or build?" name="company" onChange={updateField} placeholder="Company, school, startup, or independent" required value={form.company} />
-        <Field label="Where did you study or learn?" name="education" onChange={updateField} placeholder="UBC, SFU, bootcamp, self-taught..." required value={form.education} />
-        <Field label="What code editor do you use?" name="editor" onChange={updateField} placeholder="VS Code, Neovim, IntelliJ..." required value={form.editor} />
-        <Field label="What operating system do you use?" name="os" onChange={updateField} placeholder="macOS, Linux, Windows..." required value={form.os} />
-        <Field label="What was the first programming language you learned?" name="first_programming_language" onChange={updateField} placeholder="Python, JavaScript, Java..." required value={form.first_programming_language} />
-        <Field label="What country are you originally from?" name="country_of_origin" onChange={updateField} placeholder="Canada, India, Brazil..." required value={form.country_of_origin} />
-        <button className="primary-cta" type="submit">
-          Create profile
-        </button>
+        <Field label={t("su_f_name")} name="name" onChange={updateField} placeholder={t("su_f_name_ph")} required value={form.name} />
+        <Field label={t("su_f_email")} name="email" onChange={updateField} placeholder={t("su_f_email_ph")} required type="email" value={form.email} />
+        <Field label={t("su_f_role")} name="role" onChange={updateField} placeholder={t("su_f_role_ph")} required value={form.role} />
+        <Field label={t("su_f_company")} name="company" onChange={updateField} placeholder={t("su_f_company_ph")} required value={form.company} />
+        <Field label={t("su_f_education")} name="education" onChange={updateField} placeholder={t("su_f_education_ph")} required value={form.education} />
+        <Field label={t("su_f_editor")} name="editor" onChange={updateField} placeholder={t("su_f_editor_ph")} required value={form.editor} />
+        <Field label={t("su_f_os")} name="os" onChange={updateField} placeholder={t("su_f_os_ph")} required value={form.os} />
+        <Field label={t("su_f_language")} name="first_programming_language" onChange={updateField} placeholder={t("su_f_language_ph")} required value={form.first_programming_language} />
+        <Field label={t("su_f_origin")} name="country_of_origin" onChange={updateField} placeholder={t("su_f_origin_ph")} required value={form.country_of_origin} />
+        <button className="primary-cta" type="submit">{t("su_cta")}</button>
         {status && <p className="form-status">{status}</p>}
       </form>
     </section>
@@ -302,7 +519,14 @@ function ProfilePage() {
   const { userId } = useParams();
   const [user, setUser] = useState(null);
   const [eventsById, setEventsById] = useState({});
-  const [status, setStatus] = useState("Loading profile...");
+  const t = useLang();
+  const [status, setStatus] = useState("");
+  const [verdict, setVerdict] = useState(null);
+  const [verdictLoading, setVerdictLoading] = useState(false);
+
+  const storedUserId = getStoredUserId();
+  const storedEmail = window.localStorage.getItem("localBranchUserEmail");
+  const isOwnProfile = storedUserId === userId;
 
   useEffect(() => {
     let ignore = false;
@@ -317,6 +541,13 @@ function ProfilePage() {
           setUser(data);
           setEventsById(Object.fromEntries(events.map((event) => [event.id, event])));
           setStatus("");
+
+          if (!isOwnProfile && storedEmail && data.email && storedEmail !== data.email) {
+            setVerdictLoading(true);
+            api.compareUsers(storedEmail, data.email)
+              .then((result) => { if (!ignore) { setVerdict(result.summary); setVerdictLoading(false); } })
+              .catch(() => { if (!ignore) setVerdictLoading(false); });
+          }
         }
       } catch (error) {
         if (!ignore) {
@@ -329,7 +560,7 @@ function ProfilePage() {
     return () => {
       ignore = true;
     };
-  }, [userId]);
+  }, [userId, isOwnProfile, storedEmail]);
 
   const attendedEvents = (user?.events_attended ?? []).map((eventId) => ({
     id: eventId,
@@ -345,23 +576,23 @@ function ProfilePage() {
           <>
             <Avatar user={user} large />
             <div>
-              <p className="eyebrow">Profile</p>
+              <p className="eyebrow">{t("prof_eyebrow")}</p>
               <h1>{user.name ?? user.title ?? "Local Branch member"}</h1>
               <p>{[user.role, user.company, user.education].filter(Boolean).join(" • ")}</p>
             </div>
           </>
         ) : (
-          <h1>{status}</h1>
+          <h1>{status || t("prof_loading")}</h1>
         )}
       </section>
       {user && (
         <section className="profile-grid">
           <article className="profile-attributes-card">
-            <h2>Profile attributes</h2>
+            <h2>{t("prof_attrs")}</h2>
             <AttributeGrid user={user} />
           </article>
           <article>
-            <h2>Events attended</h2>
+            <h2>{t("prof_events")}</h2>
             {attendedEvents.length ? (
               <div className="event-list">
                 {attendedEvents.map((event) => (
@@ -372,10 +603,22 @@ function ProfilePage() {
                 ))}
               </div>
             ) : (
-              <p>No check-ins yet.</p>
+              <p>{t("prof_no_events")}</p>
             )}
           </article>
         </section>
+      )}
+      {verdictLoading && (
+        <div className="profile-verdict loading">
+          <p className="eyebrow">{t("verd_eyebrow")}</p>
+          <p className="profile-verdict-text">{t("verd_loading")}</p>
+        </div>
+      )}
+      {verdict && (
+        <div className="profile-verdict">
+          <p className="eyebrow">{t("verd_eyebrow")}</p>
+          <p className="profile-verdict-text">"{verdict}"</p>
+        </div>
       )}
     </main>
   );
@@ -385,6 +628,7 @@ function CheckinPage() {
   const { eventId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const t = useLang();
   const initialEmail = params.get("email") ?? "";
   const [email, setEmail] = useState(initialEmail);
   const [verification, setVerification] = useState(null);
@@ -398,7 +642,7 @@ function CheckinPage() {
     let ignore = false;
 
     async function loadVerification() {
-      setStatus("Checking directory...");
+      setStatus(t("ci_checking"));
       try {
         const result = await api.verifyEmail(initialEmail, eventId);
         if (!ignore) {
@@ -408,7 +652,7 @@ function CheckinPage() {
           }
 
           setVerification(result);
-          setStatus("Profile found. Confirm check-in.");
+          setStatus(t("ci_found"));
         }
       } catch (error) {
         if (!ignore) {
@@ -421,11 +665,11 @@ function CheckinPage() {
     return () => {
       ignore = true;
     };
-  }, [eventId, initialEmail, navigate]);
+  }, [eventId, initialEmail, navigate, t]);
 
   async function verify(event) {
     event.preventDefault();
-    setStatus("Checking directory...");
+    setStatus(t("ci_checking"));
 
     try {
       const result = await api.verifyEmail(email, eventId);
@@ -435,15 +679,13 @@ function CheckinPage() {
       }
 
       setVerification(result);
-      setStatus("Profile found. Confirm check-in.");
+      setStatus(t("ci_found"));
     } catch (error) {
       setStatus(error.message);
     }
   }
 
   async function confirm() {
-    setStatus("Confirming check-in...");
-
     try {
       const user = await api.confirmCheckin(email, eventId);
       storeCurrentUser(user);
@@ -456,19 +698,17 @@ function CheckinPage() {
   return (
     <main className="form-page page-enter">
       <section className="form-card compact">
-        <p className="eyebrow">Event check-in</p>
-        <h1>Join this branch.</h1>
+        <p className="eyebrow">{t("ci_eyebrow")}</p>
+        <h1>{t("ci_h1")}</h1>
         <p className="lede small">Event ID: <code>{eventId}</code></p>
         <form onSubmit={verify}>
-          <Field label="What email are you checking in with?" name="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required type="email" value={email} />
-          <button className="primary-cta" type="submit">
-            Continue
-          </button>
+          <Field label={t("ci_f_email")} name="email" onChange={(event) => setEmail(event.target.value)} placeholder={t("ci_f_email_ph")} required type="email" value={email} />
+          <button className="primary-cta" type="submit">{t("ci_cta")}</button>
         </form>
         {status && <p className="form-status">{status}</p>}
         {verification?.exists && (
           <button className="secondary-cta wide" type="button" onClick={confirm}>
-            Confirm check-in
+            {t("ci_confirm")}
           </button>
         )}
       </section>
@@ -478,6 +718,7 @@ function CheckinPage() {
 
 function ThreeForceGraph3D({ users }) {
   const mountRef = useRef(null);
+  const t = useLang();
 
   useEffect(() => {
     const el = mountRef.current;
@@ -667,12 +908,13 @@ function ThreeForceGraph3D({ users }) {
   return (
     <div className="three-graph-wrapper">
       <div ref={mountRef} className="three-graph-container" />
-      {users.length === 0 && <p className="three-graph-loading">Loading community graph…</p>}
+      {users.length === 0 && <p className="three-graph-loading">{t("ev_graph_loading")}</p>}
     </div>
   );
 }
 
 function NewEventPage() {
+  const t = useLang();
   const [status, setStatus] = useState("");
   const [event, setEvent] = useState(null);
   const [qrCode, setQrCode] = useState("");
@@ -697,7 +939,7 @@ function NewEventPage() {
 
   async function submit(nextEvent) {
     nextEvent.preventDefault();
-    setStatus("Creating event...");
+    setStatus(t("ev_creating"));
 
     try {
       const created = await api.createEvent(form);
@@ -720,12 +962,12 @@ function NewEventPage() {
       <>
         <ThreeForceGraph3D users={users} />
         <aside className="qr-overlay">
-          <p className="eyebrow">Check-in link</p>
+          <p className="eyebrow">{t("ev_qr_eyebrow")}</p>
           <h2 className="qr-overlay-title">{event.name}</h2>
           <img alt={`QR code for ${event.name}`} src={qrCode} />
           <code>{event.absoluteUrl}</code>
           <Link className="secondary-cta wide" to={event.checkin_url}>
-            Open check-in page
+            {t("ev_qr_open")}
           </Link>
         </aside>
       </>
@@ -735,120 +977,22 @@ function NewEventPage() {
   return (
     <main className="event-page page-enter">
       <section className="form-card">
-        <p className="eyebrow">Create event</p>
-        <h1>Make the next branch point.</h1>
+        <p className="eyebrow">{t("ev_eyebrow")}</p>
+        <h1>{t("ev_h1")}</h1>
         <form onSubmit={submit}>
-          <Field label="What is this event called?" name="name" onChange={updateField} placeholder="Cloud Summit Afterparty" required value={form.name} />
-          <Field label="Where is it happening?" name="location" onChange={updateField} required value={form.location} />
-          <Field label="When does it start?" name="date" onChange={updateField} type="datetime-local" value={form.date} />
-          <Field label="What organizer email owns this event?" name="organizer_email" onChange={updateField} placeholder="organizer@example.com" required type="email" value={form.organizer_email} />
+          <Field label={t("ev_f_name")} name="name" onChange={updateField} placeholder={t("ev_f_name_ph")} required value={form.name} />
+          <Field label={t("ev_f_location")} name="location" onChange={updateField} required value={form.location} />
+          <Field label={t("ev_f_date")} name="date" onChange={updateField} type="datetime-local" value={form.date} />
+          <Field label={t("ev_f_org")} name="organizer_email" onChange={updateField} placeholder={t("ev_f_org_ph")} required type="email" value={form.organizer_email} />
           <label className="field field-full">
-            <span>What should attendees know before they scan?</span>
+            <span>{t("ev_f_desc")}</span>
             <textarea name="description" onChange={updateField} value={form.description} />
           </label>
-          <button className="primary-cta" type="submit">
-            Generate check-in QR
-          </button>
+          <button className="primary-cta" type="submit">{t("ev_cta")}</button>
           {status && <p className="form-status">{status}</p>}
         </form>
       </section>
     </main>
-  );
-}
-
-function ComparePage() {
-  const [form, setForm] = useState({ email_a: "", email_b: "" });
-  const [result, setResult] = useState(null);
-  const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  function updateField(e) {
-    const { name, value } = e.target;
-    setForm((f) => ({ ...f, [name]: value }));
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
-    setStatus("Asking the AI…");
-    try {
-      const [comparison, userA, userB] = await Promise.all([
-        api.compareUsers(form.email_a.trim(), form.email_b.trim()),
-        api.getUserByEmail(form.email_a.trim()),
-        api.getUserByEmail(form.email_b.trim()),
-      ]);
-      setResult({ ...comparison, userA, userB });
-      setStatus("");
-    } catch (err) {
-      setStatus(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <main className="compare-page page-enter">
-      <section className="compare-command">
-        <p className="eyebrow">AI Compare</p>
-        <h1>Who out-devs who?</h1>
-        <form className="compare-form" onSubmit={submit}>
-          <Field label="First dev" name="email_a" onChange={updateField} placeholder="alice@example.com" required type="email" value={form.email_a} />
-          <Field label="Second dev" name="email_b" onChange={updateField} placeholder="bob@example.com" required type="email" value={form.email_b} />
-          <button className="primary-cta compare-submit" disabled={loading} type="submit">
-            {loading ? "…" : "Compare"}
-          </button>
-        </form>
-        {status && <div className="command-meta"><span>{status}</span></div>}
-      </section>
-
-      {result && (
-        <section className="compare-result">
-          <div className="compare-arena">
-            <CompareCard sharedWith={result.userB} user={result.userA} />
-            <div className="compare-vs-col">
-              <span className="compare-vs">VS</span>
-            </div>
-            <CompareCard sharedWith={result.userA} user={result.userB} />
-          </div>
-          <div className="compare-verdict">
-            <p className="eyebrow">AI Verdict</p>
-            <p className="compare-verdict-text">"{result.summary}"</p>
-          </div>
-        </section>
-      )}
-    </main>
-  );
-}
-
-function CompareCard({ user, sharedWith }) {
-  const navigate = useNavigate();
-  if (!user) return <div className="compare-card compare-card-empty" />;
-  const shared = sharedWith ? sharedProfileAttributes(user, sharedWith) : [];
-  return (
-    <article
-      className="compare-card"
-      role="button"
-      tabIndex={0}
-      onClick={() => navigate(`/profile/${user.id}`)}
-      onKeyDown={(e) => { if (e.key === "Enter") navigate(`/profile/${user.id}`); }}
-    >
-      <div className="compare-card-header">
-        <Avatar user={user} large />
-        <div>
-          <strong>{user.name}</strong>
-          <span>{[user.role, user.company].filter(Boolean).join(" · ")}</span>
-        </div>
-      </div>
-      <div className="attribute-grid">
-        {profileAttributes.map((attr) => (
-          <div key={attr.key} className={`attribute-pill${shared.includes(attr.key) ? " shared" : ""}`}>
-            <span>{attr.label}</span>
-            <strong>{user[attr.key] || "Unknown"}</strong>
-          </div>
-        ))}
-      </div>
-    </article>
   );
 }
 
@@ -985,12 +1129,13 @@ function UserCard({ user, onClick }) {
 }
 
 function AttributeGrid({ user, compact = false }) {
+  const t = useLang();
   return (
     <div className={`attribute-grid ${compact ? "compact" : ""}`}>
       {profileAttributes.map((attribute) => (
         <div key={attribute.key} className="attribute-pill">
-          <span>{attribute.label}</span>
-          <strong>{user[attribute.key] || "Unknown"}</strong>
+          <span>{t(attribute.labelKey)}</span>
+          <strong>{user[attribute.key] || "—"}</strong>
         </div>
       ))}
     </div>
