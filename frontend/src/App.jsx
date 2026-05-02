@@ -25,9 +25,9 @@ const T = {
     nav_search: "Search",
     nav_network: "Your Network",
     // landing
-    land_eyebrow: "Local Branch",
+    land_eyebrow: "network.yaml",
     land_h1: "Scan the event QR to enter.",
-    land_lede: "Local Branch starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.",
+    land_lede: "network.yaml starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.",
     // network
     net_eyebrow: "Your Network",
     net_h1: "Your Network",
@@ -45,7 +45,7 @@ const T = {
     srch_none: "No matching people found",
     // signup
     su_back: "Back",
-    su_eyebrow: "Join Local Branch",
+    su_eyebrow: "Join network.yaml",
     su_h1: "Create your attribute node.",
     su_f_name: "What should people call you?",
     su_f_name_ph: "Ada Lovelace",
@@ -67,7 +67,7 @@ const T = {
     su_f_origin_ph: "Canada, India, Brazil...",
     su_cta: "Create profile",
     su_loading: "Creating profile...",
-    su_conflict: "That email already has a Local Branch profile. Use the event check-in flow with that email instead of signing up again.",
+    su_conflict: "That email already has a network.yaml profile. Use the event check-in flow with that email instead of signing up again.",
     // profile
     prof_eyebrow: "Profile",
     prof_loading: "Loading profile...",
@@ -116,9 +116,9 @@ const T = {
     nav_search: "Recherche",
     nav_network: "Votre Réseau",
     // landing
-    land_eyebrow: "Local Branch",
+    land_eyebrow: "network.yaml",
     land_h1: "Scannez le QR de l’événement pour entrer.",
-    land_lede: "Local Branch commence par un enregistrement à un événement. Scannez le code QR affiché par l’organisateur pour rejoindre et ouvrir votre réseau.",
+    land_lede: "network.yaml commence par un enregistrement à un événement. Scannez le code QR affiché par l’organisateur pour rejoindre et ouvrir votre réseau.",
     // network
     net_eyebrow: "Votre Réseau",
     net_h1: "Votre Réseau",
@@ -136,7 +136,7 @@ const T = {
     srch_none: "Aucune personne trouvée",
     // signup
     su_back: "Retour",
-    su_eyebrow: "Rejoindre Local Branch",
+    su_eyebrow: "Rejoindre network.yaml",
     su_h1: "Créez votre nœud d’attributs.",
     su_f_name: "Comment devrait-on vous appeler ?",
     su_f_name_ph: "Ada Lovelace",
@@ -158,7 +158,7 @@ const T = {
     su_f_origin_ph: "Canada, Inde, Brésil…",
     su_cta: "Créer le profil",
     su_loading: "Création du profil…",
-    su_conflict: "Ce courriel possède déjà un profil Local Branch. Utilisez le flux d’enregistrement avec ce courriel.",
+    su_conflict: "Ce courriel possède déjà un profil network.yaml. Utilisez le flux d’enregistrement avec ce courriel.",
     // profile
     prof_eyebrow: "Profil",
     prof_loading: "Chargement du profil…",
@@ -269,8 +269,7 @@ function Shell({ children }) {
       <div className="ambient ambient-two" />
       <header className="topbar">
         <Link className="brand" to="/">
-          <span>LB</span>
-          <strong>Local Branch</strong>
+          <strong className="brand-wordmark">network.yaml</strong>
         </Link>
         <div className="topbar-right">
           {showNav && (
@@ -577,7 +576,7 @@ function ProfilePage() {
             <Avatar user={user} large />
             <div>
               <p className="eyebrow">{t("prof_eyebrow")}</p>
-              <h1>{user.name ?? user.title ?? "Local Branch member"}</h1>
+              <h1>{user.name ?? user.title ?? "network.yaml member"}</h1>
               <p>{[user.role, user.company, user.education].filter(Boolean).join(" • ")}</p>
             </div>
           </>

@@ -144,9 +144,17 @@ button {
   font-weight: 900;
 }
 
-.brand strong {
+.brand strong,
+.brand-wordmark {
   font-size: 1rem;
   letter-spacing: -0.03em;
+}
+
+.brand-wordmark {
+  font-family: var(--mono, monospace);
+  font-size: 0.95rem;
+  color: var(--aqua);
+  letter-spacing: 0;
 }
 
 .topbar nav {
