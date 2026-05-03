@@ -1,4 +1,3 @@
-import * as d3 from "d3";
 import QRCode from "qrcode";
 import * as THREE from "three";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -22,56 +21,58 @@ const apiBaseUrl = "/backend";
 const T = {
   en: {
     // nav
-    nav_search: "Search",
-    nav_network: "Your Network",
+    nav_search: "search",
+    nav_network: "network",
+    footer_ok: "network.yaml · Cloud Summit 2026 · search by Elasticsearch · healthy",
+    footer_bad: "network.yaml · Cloud Summit 2026 · search by Elasticsearch · degraded — but we're on it.",
     // landing
     land_eyebrow: "network.yaml",
-    land_h1: "Scan the event QR to enter.",
-    land_lede: "network.yaml starts from an event check-in. Scan the QR code shown by the organizer to join and open your network.",
+    land_h1: "Networking, but indexed.",
+    land_lede: "Powered by Elasticsearch. Scan the event QR shown by the organizer to deploy your config into the cluster.",
     // network
-    net_eyebrow: "Your Network",
-    net_h1: "Your Network",
+    net_eyebrow: "network",
+    net_h1: "your network",
     net_loading: "Loading your network...",
-    net_connections: (n) => `${n} shared-attribute connection${n !== 1 ? "s" : ""}`,
-    net_empty: "No shared-attribute connections yet",
+    net_connections: (n) => `Elasticsearch found ${n} match${n !== 1 ? "es" : ""}.`,
+    net_empty: "No matches yet. Either you're early, or your config is very unique.",
     // search
-    srch_eyebrow: "Search",
-    srch_h1: "Search by any attribute.",
-    srch_placeholder: "Try: people who use Neovim, learned Python, studied at UBC...",
-    srch_idle: "Search by role, company, education, code editor, operating system, first language, or country of origin.",
-    srch_enter: "Enter an attribute to search.",
-    srch_searching: "Searching Elastic...",
-    srch_results: (n) => `${n} people found`,
-    srch_none: "No matching people found",
+    srch_eyebrow: "search",
+    srch_h1: "search the cluster",
+    srch_placeholder: "search by name, company, role, anything...",
+    srch_idle: "Type a name, company, role, or city. Elasticsearch will do the rest.",
+    srch_enter: "Missing query. Give Elasticsearch something to index against.",
+    srch_searching: "Asking Elasticsearch...",
+    srch_results: (n, ms) => `${n} match${n !== 1 ? "es" : ""} in ${ms}s.`,
+    srch_none: "No matches. Either they're not here, or their config is hiding from us.",
     // signup
     su_back: "Back",
-    su_eyebrow: "Join network.yaml",
-    su_h1: "Create your attribute node.",
-    su_f_name: "What should people call you?",
-    su_f_name_ph: "Ada Lovelace",
-    su_f_email: "What email should we use for check-in?",
+    su_eyebrow: "your_config.yaml",
+    su_h1: "Tell us about you. We'll find your people.",
+    su_f_name: "name",
+    su_f_name_ph: "e.g. Jane Doe",
+    su_f_email: "email",
     su_f_email_ph: "ada@example.com",
-    su_f_role: "What role or job title describes you?",
-    su_f_role_ph: "Frontend engineer, student, founder...",
-    su_f_company: "Where do you work or build?",
-    su_f_company_ph: "Company, school, startup, or independent",
-    su_f_education: "Where did you study or learn?",
-    su_f_education_ph: "UBC, SFU, bootcamp, self-taught...",
-    su_f_editor: "What code editor do you use?",
+    su_f_role: "role",
+    su_f_role_ph: "e.g. Backend Engineer",
+    su_f_company: "company",
+    su_f_company_ph: "e.g. Stripe",
+    su_f_education: "alma_mater",
+    su_f_education_ph: "Where you studied",
+    su_f_editor: "preferred_editor",
     su_f_editor_ph: "VS Code, Neovim, IntelliJ...",
-    su_f_os: "What operating system do you use?",
+    su_f_os: "preferred_os",
     su_f_os_ph: "macOS, Linux, Windows...",
-    su_f_language: "What was the first programming language you learned?",
-    su_f_language_ph: "Python, JavaScript, Java...",
-    su_f_origin: "What country are you originally from?",
-    su_f_origin_ph: "Canada, India, Brazil...",
-    su_cta: "Create profile",
-    su_loading: "Creating profile...",
-    su_conflict: "That email already has a network.yaml profile. Use the event check-in flow with that email instead of signing up again.",
+    su_f_language: "first_language",
+    su_f_language_ph: "The one that broke your heart first",
+    su_f_origin: "region",
+    su_f_origin_ph: "e.g. Vancouver, CA",
+    su_cta: "Deploy →",
+    su_loading: "Indexing you into Elasticsearch...",
+    su_conflict: "You're already in the cluster. Welcome back.",
     // profile
-    prof_eyebrow: "Profile",
-    prof_loading: "Loading profile...",
-    prof_attrs: "Profile attributes",
+    prof_eyebrow: "config.yaml",
+    prof_loading: "Loading config...",
+    prof_attrs: "config.yaml",
     prof_events: "Events attended",
     prof_no_events: "No check-ins yet.",
     // attribute labels
@@ -87,7 +88,7 @@ const T = {
     ci_h1: "Join this branch.",
     ci_f_email: "What email are you checking in with?",
     ci_f_email_ph: "you@example.com",
-    ci_cta: "Continue",
+    ci_cta: "Deploy your config →",
     ci_checking: "Checking directory...",
     ci_found: "Profile found. Confirm check-in.",
     ci_confirm: "Confirm check-in",
@@ -108,13 +109,15 @@ const T = {
     ev_qr_open: "Open check-in page",
     ev_graph_loading: "Loading community graph…",
     // verdict
-    verd_eyebrow: "AI Verdict",
-    verd_loading: "Sizing up the competition…",
+    verd_eyebrow: "verdict",
+    verd_loading: "Calculating shared values...",
   },
   fr: {
     // nav
-    nav_search: "Recherche",
-    nav_network: "Votre Réseau",
+    nav_search: "recherche",
+    nav_network: "réseau",
+    footer_ok: "network.yaml · Cloud Summit 2026 · recherche par Elasticsearch · sain",
+    footer_bad: "network.yaml · Cloud Summit 2026 · recherche par Elasticsearch · dégradé — on s'en occupe.",
     // landing
     land_eyebrow: "network.yaml",
     land_h1: "Scannez le QR de l’événement pour entrer.",
@@ -132,7 +135,7 @@ const T = {
     srch_idle: "Recherchez par rôle, entreprise, éducation, éditeur, système d’exploitation, premier langage ou pays d’origine.",
     srch_enter: "Entrez un attribut à rechercher.",
     srch_searching: "Recherche dans Elasticsearch…",
-    srch_results: (n) => `${n} personne${n !== 1 ? "s" : ""} trouvée${n !== 1 ? "s" : ""}`,
+    srch_results: (n, ms) => `${n} correspondance${n !== 1 ? "s" : ""} en ${ms}s.`,
     srch_none: "Aucune personne trouvée",
     // signup
     su_back: "Retour",
@@ -287,7 +290,7 @@ function Shell({ children }) {
       <div className="ambient ambient-two" />
       <header className="topbar">
         <Link className="brand" to="/">
-          <strong className="brand-wordmark">network.yaml</strong>
+          <strong className="brand-wordmark">network.yaml<span aria-hidden="true">▊</span></strong>
         </Link>
         <div className="topbar-right">
           {showNav && (
@@ -302,7 +305,40 @@ function Shell({ children }) {
         </div>
       </header>
       {children}
+      <AppFooter />
     </div>
+  );
+}
+
+function AppFooter() {
+  const t = useLang();
+  const [healthy, setHealthy] = useState(true);
+
+  useEffect(() => {
+    let ignore = false;
+
+    api.health()
+      .then((result) => {
+        if (!ignore) {
+          setHealthy(Boolean(result?.ok ?? result?.storage?.clusterReachable ?? true));
+        }
+      })
+      .catch(() => {
+        if (!ignore) {
+          setHealthy(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  return (
+    <footer className="app-footer">
+      <span className={`status-dot ${healthy ? "ok" : "bad"}`} />
+      <span>{healthy ? t("footer_ok") : t("footer_bad")}</span>
+    </footer>
   );
 }
 
@@ -373,7 +409,7 @@ function NetworkPage() {
       </section>
       <section className="graph-stage network-graph-stage">
         {user ? (
-          <ForceGraph
+          <ThreeForceGraph3D
             centerUser={user}
             users={relatedUsers}
             onSelect={(selected) => {
@@ -406,11 +442,13 @@ function SearchPage() {
     }
 
     setStatus(t("srch_searching"));
+    const startedAt = performance.now();
 
     try {
       const results = await api.searchUsers(query, 20);
+      const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
       setUsers(results);
-      setStatus(results.length ? t("srch_results", results.length) : t("srch_none"));
+      setStatus(results.length ? t("srch_results", results.length, elapsed) : t("srch_none"));
     } catch (error) {
       setStatus(error.message);
     }
@@ -435,6 +473,19 @@ function SearchPage() {
           <span>{status}</span>
         </div>
       </section>
+
+      {users.length > 0 && (
+        <section className="graph-stage search-graph-stage">
+          <ThreeForceGraph3D
+            users={users}
+            onSelect={(selected) => {
+              if (selected?.id) {
+                navigate(`/profile/${selected.id}`);
+              }
+            }}
+          />
+        </section>
+      )}
 
       <section className="results-grid">
         {users.map((user) => (
@@ -532,12 +583,15 @@ function SignupModal({ initialEmail = "", onClose, onCreated }) {
 
 function ProfilePage() {
   const { userId } = useParams();
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [eventsById, setEventsById] = useState({});
   const t = useLang();
   const [status, setStatus] = useState("");
   const [verdict, setVerdict] = useState(null);
   const [verdictLoading, setVerdictLoading] = useState(false);
+  const [viewerUser, setViewerUser] = useState(null);
+  const [profileRelatedUsers, setProfileRelatedUsers] = useState([]);
 
   const storedUserId = getStoredUserId();
   const storedEmail = window.localStorage.getItem("localBranchUserEmail");
@@ -548,12 +602,16 @@ function ProfilePage() {
 
     async function loadProfile() {
       try {
-        const [data, events] = await Promise.all([
+        const [data, events, viewer, related] = await Promise.all([
           api.getUser(userId),
           api.listEvents().catch(() => []),
+          storedUserId && storedUserId !== userId ? api.getUser(storedUserId).catch(() => null) : Promise.resolve(null),
+          api.relatedUsers(userId).catch(() => []),
         ]);
         if (!ignore) {
           setUser(data);
+          setViewerUser(viewer);
+          setProfileRelatedUsers(related);
           setEventsById(Object.fromEntries(events.map((event) => [event.id, event])));
           setStatus("");
 
@@ -575,7 +633,7 @@ function ProfilePage() {
     return () => {
       ignore = true;
     };
-  }, [userId, isOwnProfile, storedEmail]);
+  }, [userId, isOwnProfile, storedEmail, storedUserId]);
 
   const attendedEvents = (user?.events_attended ?? []).map((eventId) => ({
     id: eventId,
@@ -602,9 +660,8 @@ function ProfilePage() {
       </section>
       {user && (
         <section className="profile-grid">
-          <article className="profile-attributes-card">
-            <h2>{t("prof_attrs")}</h2>
-            <AttributeGrid user={user} />
+          <article className="profile-attributes-card yaml-profile-card">
+            <ConfigYamlCard user={user} viewerUser={viewerUser} />
           </article>
           <article>
             <h2>{t("prof_events")}</h2>
@@ -621,6 +678,26 @@ function ProfilePage() {
               <p>{t("prof_no_events")}</p>
             )}
           </article>
+        </section>
+      )}
+      {user && (
+        <section className="profile-graph-section">
+          <article className="profile-graph-copy">
+            <p className="eyebrow">network</p>
+            <h2>{isOwnProfile ? "your graph" : `${user.name}'s graph`}</h2>
+            <p>Shared values rendered in 3D so the cluster has room to breathe.</p>
+          </article>
+          <section className="profile-graph-stage">
+            <ThreeForceGraph3D
+              centerUser={user}
+              users={profileRelatedUsers}
+              onSelect={(selected) => {
+                if (selected?.id) {
+                  navigate(`/profile/${selected.id}`);
+                }
+              }}
+            />
+          </section>
         </section>
       )}
       {verdictLoading && (
@@ -731,22 +808,31 @@ function CheckinPage() {
   );
 }
 
-function ThreeForceGraph3D({ users }) {
+function ThreeForceGraph3D({
+  users,
+  centerUser = null,
+  includeDemo = false,
+  variant = "embedded",
+  onSelect,
+}) {
   const mountRef = useRef(null);
   const tooltipRef = useRef(null);
   const t = useLang();
   const graphUsers = useMemo(() => {
     const byId = new Map();
+    const normalizedCenter = centerUser ? normalizeUsers([centerUser])[0] : null;
     const realUsers = normalizeUsers(users);
-    const fallbackUsers = realUsers.length >= 15 ? [] : demoGraphUsers;
-    [...realUsers, ...fallbackUsers].forEach((user) => {
+    const fallbackUsers = includeDemo && realUsers.length + (normalizedCenter ? 1 : 0) < 15 ? demoGraphUsers : [];
+    [normalizedCenter ? { ...normalizedCenter, isCenter: true } : null, ...realUsers, ...fallbackUsers]
+      .filter(Boolean)
+      .forEach((user) => {
       const id = user.id || user.email || user.name;
       if (id && !byId.has(id)) {
         byId.set(id, { ...user, id });
       }
     });
     return [...byId.values()].slice(0, 72);
-  }, [users]);
+  }, [centerUser, includeDemo, users]);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -876,7 +962,7 @@ function ThreeForceGraph3D({ users }) {
       const sharedWeight = visibleEdges.reduce((total, edge) => (
         edge.i === index || edge.j === index ? total + edge.weight : total
       ), 0);
-      const size = 0.72 + Math.min(sharedWeight, 12) * 0.045;
+      const size = node.user.isCenter ? 1.28 : 0.72 + Math.min(sharedWeight, 12) * 0.045;
       scale.setScalar(size);
       matrix.compose(
         new THREE.Vector3(node.x, node.y, node.z),
@@ -884,7 +970,7 @@ function ThreeForceGraph3D({ users }) {
         scale,
       );
       nodeMesh.setMatrixAt(index, matrix);
-      nodeMesh.setColorAt(index, node.user.id?.startsWith("demo-") ? baseColor : realColor);
+      nodeMesh.setColorAt(index, node.user.isCenter ? new THREE.Color(0xfa4e79) : node.user.id?.startsWith("demo-") ? baseColor : realColor);
     });
     nodeMesh.instanceMatrix.needsUpdate = true;
     if (nodeMesh.instanceColor) {
@@ -960,7 +1046,7 @@ function ThreeForceGraph3D({ users }) {
 
       if (hoveredIndex !== null && nodeMesh.instanceColor) {
         const previousNode = nodeData[hoveredIndex];
-        nodeMesh.setColorAt(hoveredIndex, previousNode.user.id?.startsWith("demo-") ? baseColor : realColor);
+        nodeMesh.setColorAt(hoveredIndex, previousNode.user.isCenter ? new THREE.Color(0xfa4e79) : previousNode.user.id?.startsWith("demo-") ? baseColor : realColor);
       }
 
       hoveredIndex = nextIndex;
@@ -1024,11 +1110,20 @@ function ThreeForceGraph3D({ users }) {
     };
     const onPointerLeave = (e) => { setHoveredNode(null, e); };
     const onPointerUp = () => { isDragging = false; };
+    const onClick = (event) => {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const [hit] = raycaster.intersectObject(nodeMesh, false);
+      if (hit?.instanceId !== undefined && onSelect) {
+        onSelect(nodeData[hit.instanceId].user);
+      }
+    };
     const onWheel = (e) => { orbitRadius = Math.max(160, Math.min(620, orbitRadius + e.deltaY * 0.28)); };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+    renderer.domElement.addEventListener("click", onClick);
     window.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("wheel", onWheel, { passive: true });
 
@@ -1059,6 +1154,7 @@ function ThreeForceGraph3D({ users }) {
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+      renderer.domElement.removeEventListener("click", onClick);
       window.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
@@ -1080,10 +1176,10 @@ function ThreeForceGraph3D({ users }) {
       renderer.dispose();
       if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
     };
-  }, [graphUsers]);
+  }, [graphUsers, onSelect]);
 
   return (
-    <div className="three-graph-wrapper">
+    <div className={`three-graph-wrapper ${variant}`}>
       <div ref={mountRef} className="three-graph-container" />
       <div ref={tooltipRef} className="three-graph-tooltip" />
       {graphUsers.length === 0 && <p className="three-graph-loading">{t("ev_graph_loading")}</p>}
@@ -1164,7 +1260,7 @@ function NewEventPage() {
   if (event && qrCode) {
     return (
       <>
-        <ThreeForceGraph3D users={users} />
+        <ThreeForceGraph3D users={users} includeDemo variant="fullscreen" />
         <aside className="qr-overlay">
           <p className="eyebrow">{t("ev_qr_eyebrow")}</p>
           <h2 className="qr-overlay-title">{event.name}</h2>
@@ -1200,123 +1296,6 @@ function NewEventPage() {
   );
 }
 
-function ForceGraph({ centerUser, users, onSelect }) {
-  const svgRef = useRef(null);
-
-  useEffect(() => {
-    if (!svgRef.current) {
-      return;
-    }
-
-    const width = svgRef.current.clientWidth || 900;
-    const height = svgRef.current.clientHeight || 620;
-    const maxScore = Math.max(...users.map((user) => user.score ?? user._score ?? 1), 1);
-    const nodes = [
-      { ...centerUser, isCenter: true, score: maxScore },
-      ...users.map((user) => ({ ...user, isCenter: false, score: user.score ?? user._score ?? 1 })),
-    ];
-    const links = users.map((user) => ({
-      source: centerUser.id,
-      target: user.id,
-      score: user.score ?? user._score ?? 1,
-      strength: 0.25,
-    }));
-
-    for (let i = 0; i < users.length; i += 1) {
-      for (let j = i + 1; j < users.length; j += 1) {
-        const shared = sharedProfileAttributes(users[i], users[j]);
-        if (shared.length > 0) {
-          links.push({
-            source: users[i].id,
-            target: users[j].id,
-            score: shared.length,
-            strength: Math.min(shared.length * 0.08, 0.35),
-          });
-        }
-      }
-    }
-
-    const svg = d3.select(svgRef.current);
-    svg.selectAll("*").remove();
-    svg.attr("viewBox", `0 0 ${width} ${height}`);
-
-    const defs = svg.append("defs");
-    const glow = defs.append("filter").attr("id", "node-glow");
-    glow.append("feGaussianBlur").attr("stdDeviation", "4").attr("result", "coloredBlur");
-    const merge = glow.append("feMerge");
-    merge.append("feMergeNode").attr("in", "coloredBlur");
-    merge.append("feMergeNode").attr("in", "SourceGraphic");
-
-    const linkGroup = svg.append("g").attr("class", "graph-links");
-    const nodeGroup = svg.append("g").attr("class", "graph-nodes");
-
-    const simulation = d3.forceSimulation(nodes)
-      .force("link", d3.forceLink(links).id((node) => node.id)
-        .distance((link) => 76 + (1 - (link.score ?? 1) / maxScore) * 210)
-        .strength((link) => link.strength ?? 0.2))
-      .force("charge", d3.forceManyBody().strength((node) => (node.isCenter ? -760 : -220)))
-      .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide().radius((node) => (node.isCenter ? 78 : 48)));
-
-    const link = linkGroup.selectAll("line")
-      .data(links)
-      .join("line")
-      .attr("stroke-width", (data) => 1.2 + (data.score ?? 1) / maxScore * 3);
-
-    const node = nodeGroup.selectAll("g")
-      .data(nodes)
-      .join("g")
-      .attr("class", (data) => `graph-node ${data.isCenter ? "center-node" : ""}`)
-      .call(d3.drag()
-        .on("start", (event, data) => {
-          if (!event.active) simulation.alphaTarget(0.3).restart();
-          data.fx = data.x;
-          data.fy = data.y;
-        })
-        .on("drag", (event, data) => {
-          data.fx = event.x;
-          data.fy = event.y;
-        })
-        .on("end", (event, data) => {
-          if (!event.active) simulation.alphaTarget(0);
-          if (!data.isCenter) {
-            data.fx = null;
-            data.fy = null;
-          }
-        }));
-
-    node.append("circle")
-      .attr("r", (data) => (data.isCenter ? 54 : 30 + Math.min(data.score / maxScore, 1) * 12))
-      .attr("filter", "url(#node-glow)");
-
-    node.append("text")
-      .attr("dy", 5)
-      .attr("text-anchor", "middle")
-      .text((data) => initials(data.name ?? data.title ?? "LB"));
-
-    node.append("title")
-      .text((data) => `${data.name ?? data.title}\n${data.role ?? ""}\n${profileSummary(data)}`);
-
-    node.on("click", (_, data) => {
-      onSelect(data);
-    });
-
-    simulation.on("tick", () => {
-      link
-        .attr("x1", (data) => data.source.x)
-        .attr("y1", (data) => data.source.y)
-        .attr("x2", (data) => data.target.x)
-        .attr("y2", (data) => data.target.y);
-
-      node.attr("transform", (data) => `translate(${data.x},${data.y})`);
-    });
-
-    return () => simulation.stop();
-  }, [centerUser, onSelect, users]);
-
-  return <svg ref={svgRef} className="force-graph" role="img" aria-label="Force directed people graph" />;
-}
-
 function UserCard({ user, onClick }) {
   return (
     <button className="user-card" type="button" onClick={onClick}>
@@ -1329,6 +1308,48 @@ function UserCard({ user, onClick }) {
       </div>
       <AttributeGrid user={user} compact />
     </button>
+  );
+}
+
+function ConfigYamlCard({ user, viewerUser }) {
+  const shared = viewerUser ? sharedProfileAttributes(viewerUser, user) : [];
+  const verdict = compatibilityVerdict(shared.length);
+  const rows = [
+    ["name", user.name],
+    ["role", user.role],
+    ["company", user.company],
+    ["alma_mater", user.education],
+    ["editor", user.editor],
+    ["os", user.os],
+    ["first_language", user.first_programming_language],
+    ["region", user.country_of_origin],
+  ];
+
+  return (
+    <pre className="yaml-card" aria-label={`${user.name}'s config.yaml`}>
+      <span className="yaml-comment"># config.yaml</span>{"\n"}
+      {rows.map(([key, value]) => (
+        <span key={key}>
+          <span className="yaml-key">{key}:</span>
+          <span className="yaml-value">{padYamlValue(value || "—")}</span>{"\n"}
+        </span>
+      ))}
+      {viewerUser && (
+        <>
+          {"\n"}<span className="yaml-comment"># shared with you</span>{"\n"}
+          <span className="yaml-key">matches:</span>{"\n"}
+          {shared.length ? shared.map((key) => (
+            <span key={key}>
+              {"  - "}<span className="yaml-key">{yamlKeyForAttribute(key)}:</span>
+              <span className="yaml-value"> {user[key]}</span>{"\n"}
+            </span>
+          )) : <span>  []{"\n"}</span>}
+          {"\n"}<span className="yaml-comment"># verdict</span>{"\n"}
+          <span className="yaml-key">compatibility:</span>
+          <span className="yaml-value"> {verdict}</span>
+        </>
+      )}
+    </pre>
   );
 }
 
@@ -1524,12 +1545,25 @@ function normalizeMatch(value) {
   return String(value ?? "").trim().toLowerCase();
 }
 
-function profileSummary(user) {
-  return profileAttributes
-    .slice(1, 4)
-    .map((attribute) => user[attribute.key])
-    .filter(Boolean)
-    .join(" • ");
+function yamlKeyForAttribute(key) {
+  return {
+    education: "alma_mater",
+    first_programming_language: "first_language",
+    country_of_origin: "region",
+  }[key] ?? key;
+}
+
+function padYamlValue(value) {
+  return `${" ".repeat(16)}${value}`.slice(-Math.max(String(value).length + 1, 16));
+}
+
+function compatibilityVerdict(sharedCount) {
+  if (sharedCount >= 5) return "are you the same person";
+  if (sharedCount >= 4) return "suspicious";
+  if (sharedCount === 3) return "high";
+  if (sharedCount === 2) return "promising";
+  if (sharedCount === 1) return "cordial";
+  return "theoretical";
 }
 
 function formatDate(value) {
