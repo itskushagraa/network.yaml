@@ -1,121 +1,149 @@
-# Hackathon Starter Architecture
+# network.yaml - HackerRivals Winner @ Vancouver Cloud Summit 2026
 
-This repository is a deployable baseline for a hackathon project using Vercel, React, FastAPI, and Elastic.
+`network.yaml` is a conference networking app built for Cloud Summit attendees who want a faster way to find people they actually have something in common with.
 
-## Structure
+Attendees scan an event QR code, fill out a short "config" about themselves, and get indexed into Elasticsearch. From there, the app builds a personal network graph from shared profile values: same editor, same OS, same first programming language, same school, same region, same company, or same role.
+
+The result is a networking experience that feels closer to searching a live cluster than scrolling through a badge list.
+
+## What It Does
+
+`network.yaml` turns attendee profiles into searchable, matchable documents.
+
+Each attendee creates a lightweight profile with:
+
+- `name`
+- `email`
+- `role`
+- `company`
+- `education`
+- `editor`
+- `os`
+- `first_programming_language`
+- `country_of_origin`
+
+Elasticsearch stores and searches those profiles. The frontend then uses the results to power two main experiences:
+
+- `your network`: a force-directed graph centered on the current attendee, showing people with shared values.
+- `search the cluster`: a search page where attendees can search by name, role, company, editor, OS, language, school, or origin.
+
+There is also an organizer-only event flow. Organizers create an event, generate a QR check-in link, and attendees enter through that QR code.
+
+## Why We Built It
+
+Conference networking is usually awkward because the useful context is hidden. You see a name badge, maybe a company, and then you have to guess whether there is a good conversation there.
+
+`network.yaml` makes the context visible immediately. If two people both use Neovim, started with Python, studied at UBC, or came from the same region, the app shows that connection directly.
+
+The product is intentionally playful. People are represented like YAML config, but the matching is real.
+
+## Core Flow
+
+1. An organizer creates an event from the internal event console.
+2. The app generates a QR code for `/checkin/{event_id}`.
+3. An attendee scans the QR code.
+4. If their email exists, they confirm check-in and go to `your network`.
+5. If their email does not exist, they complete the signup form, confirm check-in, then go to `your network`.
+6. Their profile is stored in Elasticsearch and becomes discoverable to everyone else.
+
+## Product Surfaces
+
+### `your network`
+
+The main graph view. The current attendee is the center node. Everyone connected to them shares at least one profile value.
+
+More shared values means a stronger graph connection.
+
+### `search the cluster`
+
+A fast attendee search powered by Elasticsearch. Users can search across public profile fields and open any result as a `config.yaml` profile card.
+
+### `config.yaml`
+
+Every attendee profile is shown as a YAML-inspired card:
+
+```yaml
+# config.yaml
+name:           Jane Doe
+role:           Backend Engineer
+company:        Stripe
+alma_mater:     UBC
+editor:         Neovim
+os:             Linux
+first_language: Python
+region:         Vancouver, CA
+```
+
+When viewing someone else's profile, the app also shows shared values and a small compatibility verdict.
+
+### Organizer QR Mode
+
+The event creation page is intentionally kept out of the main user navigation. It is for organizers and demos.
+
+From the internal event console, an organizer can create an event and display a QR code that attendees scan to join and check in.
+
+The exact route is intentionally not documented here because it is not part of the public attendee flow.
+
+## Architecture
+
+```text
+Browser
+  |
+  v
+Vercel React frontend
+  |
+  | /backend/*
+  v
+Vercel FastAPI backend
+  |
+  v
+Elastic Cloud / Elasticsearch
+```
+
+The repo uses Vercel Services:
+
+- `frontend/` is a Vite React app mounted at `/`.
+- `backend/` is a FastAPI service mounted at `/backend`.
+- `vercel.json` wires both services together from one repository.
+
+## Tech Stack
+
+- React
+- Vite
+- FastAPI
+- Elasticsearch
+- Elastic Cloud
+- Vercel Services
+- D3 force simulation for the normal network/search/profile graphs
+- Three.js for the organizer live event wall
+- QR code generation for check-in links
+
+## Elastic Usage
+
+Elastic is not just a bolt-on integration here. It is the core data layer.
+
+- Storage: attendee profiles, events, and records are stored as Elasticsearch documents.
+- Search: profile search runs through Elasticsearch across attendee attributes.
+- Matching: related users are derived from indexed profile values.
+- Demo visibility: health checks expose whether the Elastic cluster is configured and reachable.
+
+## Repository Structure
 
 ```text
 .
-├── assets/       # Shared static assets, design exports, mock data, screenshots
-├── backend/      # FastAPI service, deployed to Vercel as a backend service
-├── frontend/     # React app, deployed to Vercel as the web service
-└── vercel.json   # Vercel Services routing for frontend + backend
+├── assets/             # Shared static assets, exports, screenshots, and references
+├── backend/            # FastAPI service for users, events, check-in, search, and matching
+├── frontend/           # React interface for QR entry, network graph, search, and profiles
+├── ARCHITECTURE.html   # Visual architecture artifact
+└── vercel.json         # Vercel Services routing
 ```
 
-## How The Deployment Fits Together
+## Design Language
 
-This template uses Vercel Services so the frontend and backend deploy together from one repository.
+The brand is a light parody of cloud config files:
 
-Vercel builds each service independently:
-
-- `frontend/` is a Vite React app mounted at `/`.
-- `backend/` is a FastAPI app mounted at `/backend`.
-
-At request time, Vercel routes traffic by path:
-
-```text
-https://your-app.vercel.app/                 -> React frontend
-https://your-app.vercel.app/backend/health   -> FastAPI backend
-```
-
-The backend connects to Elastic when Elastic environment variables are configured. Elastic is the intended deployed data/search service for flexible JSON records.
-
-```text
-Browser -> Vercel React app -> Vercel FastAPI service -> Elastic
-```
-
-For local development without Elastic credentials, the backend uses in-memory sample records so the app still runs.
-
-## Local Development
-
-Backend:
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-Frontend:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:5173`.
-
-For local development, the frontend dev server proxies `/backend/*` to `http://localhost:8000`.
-
-## Vercel Deployment
-
-In Vercel:
-
-1. Import the Git repository.
-2. Choose the `Services` application preset.
-3. Keep the root directory as the repository root.
-4. Vercel should detect `frontend` and `backend` from `vercel.json`.
-5. Add the environment variables below.
-6. Deploy or redeploy.
-
-Required app environment variables:
-
-```text
-APP_NAME=Merge Conflicts API
-APP_ENV=production
-```
-
-Required Elastic environment variables:
-
-```text
-ELASTICSEARCH_URL=https://your-elastic-endpoint
-ELASTIC_API_KEY=your-elastic-api-key
-ELASTIC_INDEX=hackathon-records
-```
-
-Alternative Elastic connection:
-
-```text
-ELASTIC_CLOUD_ID=your-cloud-id
-ELASTIC_API_KEY=your-elastic-api-key
-ELASTIC_INDEX=hackathon-records
-```
-
-Use either `ELASTICSEARCH_URL` or `ELASTIC_CLOUD_ID`; you do not need both.
-
-## Useful Endpoints
-
-Backend on Vercel:
-
-- `GET /backend/` returns service metadata.
-- `GET /backend/health` returns backend and Elastic connection status.
-- `GET /backend/api/message` returns a sample backend message.
-- `POST /backend/api/seed` indexes generic sample records.
-- `POST /backend/api/records` creates a flexible JSON record.
-- `GET /backend/api/records` lists records.
-- `GET /backend/api/search?q=sample` searches records through Elastic.
-
-Local backend without the Vercel route prefix:
-
-- `GET /health`
-- `POST /api/seed`
-- `POST /api/records`
-- `GET /api/records`
-- `GET /api/search?q=sample`
-
-## Optional Docker Path
-
-The backend still includes a `Dockerfile` in case the project later needs Cloud Run or another container platform. It is not needed for the default Vercel Services deployment.
+- Product name is always `network.yaml`.
+- Profiles are treated as `config.yaml`.
+- Signup is framed as "deploying your config."
+- Search and matching explicitly reference Elasticsearch.
+- The UI stays dark, terminal-adjacent, and Elastic-colored without becoming unreadable.
