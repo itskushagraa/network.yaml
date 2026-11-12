@@ -15,6 +15,15 @@ uvicorn app.main:app --reload --port 8000
 
 Without Elastic env vars, local development uses in-memory sample records.
 
+The Supabase Python SDK is installed in this backend environment. The SDK is
+not yet connected to the application's storage or repositories. A separate
+Python environment is not needed for repository code imported by FastAPI.
+
+Supabase configuration in `data_layer/supabase/.env` is not automatically
+loaded by the backend. When the SDK is wired up, provide `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` to the backend process (and configure the same
+variables in Vercel for production). Do not commit `.env` files or secret keys.
+
 ## Elastic Environment
 
 Use endpoint plus API key:
