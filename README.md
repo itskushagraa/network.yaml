@@ -6,6 +6,27 @@ Attendees scan an event QR code, fill out a short "config" about themselves, and
 
 The result is a networking experience that feels closer to searching a live cluster than scrolling through a badge list.
 
+## Current Branch Goal: Event Communities
+
+This branch is working toward an event community experience that helps checked-in attendees find people with shared interests and meet in person.
+
+**User story:** As an attendee, I want to explore the communities at an event, see which ones match my interests, and join a community chat so that I can arrange to meet other attendees at a location within the event.
+
+The intended experience is:
+
+1. Open the event community page and explore a graph of checked-in attendees, grouped into communities by shared interests using the Leiden algorithm.
+2. See how well each community matches my interests through its color, and click a community to learn more about the match.
+3. Join a community's chat room and agree on an in-event location to meet and talk.
+
+This is the motivation for the feature being developed on this branch; the sections below describe the existing application.
+
+### Development Decisions and Open Concerns
+
+- **Database source of truth — decided:** PostgreSQL will be the source of truth for application data. The existing application currently stores profiles and events in Elasticsearch; the migration and any continued use of Elasticsearch for search still need to be worked out.
+- **Isolated attendees — open:** Attendees without shared interests may have no edges, and the event graph may contain disconnected groups. Decide how to display and include these attendees without inventing connections.
+- **Chat lifecycle — open:** As attendees check in or change interests, rerunning Leiden can split, merge, or rename communities. Decide how chat rooms and their message histories persist across graph updates, and how updated clusters relate to existing rooms. Keep detected community assignments distinct from the attendees who choose to join a chat.
+- **Chat access and RLS — open:** Define who can join each room and who can read and write messages, including how event check-in and room membership affect access. Use Supabase Row Level Security (RLS) policies to enforce the chosen rules for database access, and decide how access changes when membership or community assignments change. Backend operations using credentials that bypass RLS must enforce authorization separately.
+
 ## What It Does
 
 `network.yaml` turns attendee profiles into searchable, matchable documents.
